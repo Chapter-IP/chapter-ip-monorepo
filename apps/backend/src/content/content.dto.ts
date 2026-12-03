@@ -277,7 +277,7 @@ export type TGetContentStatisticOutput = z.infer<typeof getContentStatisticOutpu
 export const purchaseHistoryItemOutputSchema = z.object({
   id: z.string(),
   buyerAddress: z.string(),
-  contentId: z.string(),
+  contentId: z.coerce.string(),
   licenseType: z.number().int().nonnegative(),
   priceFiat: z.string().optional(),
   priceToken: z.string().optional(),
