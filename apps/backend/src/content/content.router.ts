@@ -9,6 +9,7 @@ import { AuthMiddleware } from '../common/auth/auth.middleware.js'
 import type { TAppContextWithTokenPayload } from '../common/auth/auth.types.js'
 import { CommonEvmService } from '../common/evm/evm.service.js'
 import { CommonNotificationService } from '../common/notification/notification.service.js'
+import { PublisherService } from '../publisher/publisher.service.js'
 import { ContentService } from './content.service.js'
 import { ContentModelService } from './content-model.service.js'
 import { ContentStatus } from './content.schema.js'
@@ -86,6 +87,7 @@ export class ContentRouter {
     private readonly commonContentService: ContentService,
     private readonly commonNotificationService: CommonNotificationService,
     private readonly purchaseHistoryService: PurchaseHistoryService,
+    private readonly publisherService: PublisherService,
   ) {}
 
   @UseMiddlewares(AuthMiddleware)
@@ -150,7 +152,24 @@ export class ContentRouter {
     @Ctx() ctx: TAppContextWithTokenPayload,
     @Input() input: TRegisterContentInput,
   ): Promise<TRegisterContentOutput> {
-    const sub = ctx.authTokenPayload.sub
+    let sub = ctx.authTokenPayload.sub
+    if (input.ownerId) {
+      const owner = await this.publisherService.findById(input.ownerId)
+      if (!owner) {
+        throw new TRPCError({
+          message: 'You can only create content for a publisher who trusts you',
+          code: 'FORBIDDEN',
+        })
+      }
+      const trusted = await this.publisherService.isTrustedPerson(owner.sub, ctx.authTokenPayload.sub)
+      if (!trusted) {
+        throw new TRPCError({
+          message: 'You can only create content for a publisher who trusts you',
+          code: 'FORBIDDEN',
+        })
+      }
+      sub = owner.sub
+    }
 
     if (input.tokenId) {
       const subEvmAddress = await this.commonEvmService.getUserEvmAddressBySub(sub)
@@ -432,10 +451,17 @@ export class ContentRouter {
     const contentDoc = await this.contentService.findOne({
       contractAddress,
       tokenId: input.tokenId,
-      sub: ctx.authTokenPayload.sub,
     })
     if (!contentDoc) {
       throw new TRPCError({ message: 'Content is not found or is not yours', code: 'NOT_FOUND' })
+    }
+
+    const actorSub = ctx.authTokenPayload.sub
+    if (contentDoc.sub !== actorSub) {
+      const trusted = await this.publisherService.isTrustedPerson(contentDoc.sub, actorSub)
+      if (!trusted) {
+        throw new TRPCError({ message: 'Content is not found or is not yours', code: 'NOT_FOUND' })
+      }
     }
 
     const metadataKey = `${contractAddress}/${[input.tokenId, 'json'].join('.')}`

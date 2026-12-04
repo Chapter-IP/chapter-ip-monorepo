@@ -48,12 +48,30 @@ export class PublisherRouter {
   ): Promise<TSetPublisherOutput> {
     const evmAddress = await this.commonEvmService.getUserEvmAddressBySub(ctx.authTokenPayload.sub)
 
+    const trustedPersonIds: string[] = []
+    if (input.trustedPersonIds) {
+      for (const trustedPersonId of new Set(input.trustedPersonIds)) {
+        const trustedPerson = await this.publisherService.getModel().findById(trustedPersonId)
+        if (!trustedPerson) {
+          throw new TRPCError({ message: 'Trusted person not found', code: 'NOT_FOUND' })
+        }
+        if (trustedPerson.sub === ctx.authTokenPayload.sub) {
+          throw new TRPCError({
+            message: 'A publisher cannot set themselves as a trusted person',
+            code: 'BAD_REQUEST',
+          })
+        }
+        trustedPersonIds.push(trustedPerson.sub)
+      }
+    }
+
     const publisher = await this.publisherService.getModel().findOneAndUpdate(
       { sub: ctx.authTokenPayload.sub },
       {
         title: input.title,
         ...(input.avatarUrl !== undefined && { avatarUrl: input.avatarUrl }),
         evmAddress,
+        ...(input.trustedPersonIds && { trustedPersonIds }),
       },
       { new: true, upsert: true },
     )

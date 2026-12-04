@@ -27,6 +27,12 @@ export class PublisherService extends CommonModelService<Publisher> {
     return result
   }
 
+  async isTrustedPerson(ownerSub: string, actorSub: string): Promise<boolean> {
+    if (ownerSub === actorSub) return false
+    const owner = await this.publisherModel.exists({ sub: ownerSub, trustedPersonIds: actorSub })
+    return owner != null
+  }
+
   async getFiatBalance(sub: string): Promise<{ available: number; pending: number }> {
     const publisher = await this.publisherModel.findOne({ sub })
     return {

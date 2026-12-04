@@ -13,10 +13,12 @@ import {
 import { PurchaseHistoryService } from './purchase-history/purchase-history.service.js'
 import { ContentService } from './content.service.js'
 import { EvmListenerModule } from '../evm-listener/evm-listener.module.js'
+import { PublisherModule } from '../publisher/publisher.module.js'
 
 @Module({
   imports: [
     EvmListenerModule,
+    PublisherModule,
     MongooseModule.forFeature([
       { name: ContentModelName, schema: ContentSchema },
       { name: ContentFileModelName, schema: ContentFileSchema },

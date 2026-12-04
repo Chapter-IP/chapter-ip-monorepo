@@ -5,6 +5,7 @@ import contentNftContract from '@credenza3/contracts/artifacts/ContentNftContrac
 import chapterIpMembershipContract from '@credenza3/contracts/artifacts/ChapterIpMembershipContract.json' with { type: 'json' }
 import { CommonEvmService } from '../common/evm/evm.service.js'
 import { CommonLicenseService } from '../common/license/license.service.js'
+import { PublisherService } from '../publisher/publisher.service.js'
 import { ContentModelService } from './content-model.service.js'
 import { FileService } from './file/file.service.js'
 import { EvmEventService } from '../evm-listener/evm-event.service.js'
@@ -33,6 +34,7 @@ export class ContentService {
     private readonly contentService: ContentModelService,
     private readonly fileService: FileService,
     private readonly evmEventService: EvmEventService,
+    private readonly publisherService: PublisherService,
   ) {
     const provider = this.commonEvmService.getProvider()
     const contentContractAddress = this.configService.get<string>('evm.contentNftContractAddress')
@@ -78,16 +80,16 @@ export class ContentService {
         return [false, 'Content is not found']
       }
 
+      if (content.sub === sub || (await this.publisherService.isTrustedPerson(content.sub, sub))) {
+        return [true, null]
+      }
+
       if (content.tokenId) {
         const subEvmAddress = await this.commonEvmService.getUserEvmAddressBySub(sub)
         return this.verifyIsOwner(subEvmAddress, content.tokenId)
       }
 
-      if (content.sub !== sub) {
-        return [false, 'Forbidden']
-      }
-
-      return [true, null]
+      return [false, 'Forbidden']
     } catch {
       return [false, 'Forbidden']
     }

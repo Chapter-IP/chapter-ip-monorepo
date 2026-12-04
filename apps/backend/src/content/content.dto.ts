@@ -49,6 +49,10 @@ export const registerContentInputSchema = z.object({
   metadata: contentMetadataRecordSchema,
   tags: z.array(z.string()).optional(),
   status: z.enum(ContentStatus).optional(),
+  ownerId: z
+    .string()
+    .regex(/^[a-f\d]{24}$/i)
+    .optional(),
 })
 export type TRegisterContentInput = z.infer<typeof registerContentInputSchema>
 

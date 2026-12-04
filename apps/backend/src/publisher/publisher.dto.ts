@@ -11,9 +11,12 @@ export type TPublisherFiatBalance = z.infer<typeof publisherFiatBalanceSchema>
 export const getMyBalanceOutputSchema = publisherFiatBalanceSchema
 export type TGetMyBalanceOutput = z.infer<typeof getMyBalanceOutputSchema>
 
+const publisherIdSchema = z.string().regex(/^[a-f\d]{24}$/i)
+
 export const setPublisherInputSchema = z.object({
   title: z.string(),
   avatarUrl: z.string().optional(),
+  trustedPersonIds: z.array(publisherIdSchema).optional(),
 })
 export type TSetPublisherInput = z.infer<typeof setPublisherInputSchema>
 
@@ -22,6 +25,7 @@ export const setPublisherOutputSchema = z.object({
   sub: z.string(),
   title: z.string(),
   avatarUrl: z.string().optional(),
+  trustedPersonIds: z.array(z.string()).default([]),
   fiatBalance: publisherFiatBalanceSchema.default({ available: 0, pending: 0 }),
   createdAt: z.date(),
   updatedAt: z.date(),
@@ -44,6 +48,7 @@ export const getPublisherDataOutputSchema = z.object({
   sub: z.string(),
   title: z.string(),
   avatarUrl: z.string().optional(),
+  trustedPersonIds: z.array(z.string()).default([]),
   createdAt: z.date(),
   updatedAt: z.date(),
   evmAddress: z.string().optional(),
@@ -62,6 +67,7 @@ export const publisherItemSchema = z.object({
   sub: z.string(),
   title: z.string(),
   avatarUrl: z.string().optional(),
+  trustedPersonIds: z.array(z.string()).default([]),
   createdAt: z.date(),
   updatedAt: z.date(),
 })
