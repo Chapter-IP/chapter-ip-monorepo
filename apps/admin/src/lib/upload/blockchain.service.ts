@@ -65,6 +65,31 @@ export default class BlockchainService {
     return String(tokenId)
   }
 
+  /** Transfers a content token owned by the current user to another wallet and waits for confirmation. */
+  async transferToken(tokenId: string, to: string): Promise<void> {
+    const recipient = ethers.getAddress(to)
+    const userAddress = await this.getUserAddress()
+    const contentContract = await this.getContentContract()
+    const transferTx = await contentContract.transferFrom.populateTransaction(userAddress, recipient, tokenId)
+
+    const txHash = await this.forwardWithTimeout(transferTx)
+    const provider = await this.getProvider()
+    const receipt = await provider.waitForTransaction(txHash, 1, TX_TIMEOUT)
+
+    if (!receipt || receipt.status === 0) {
+      throw new Error('Token transfer failed')
+    }
+  }
+
+  async getTokenOwner(tokenId: string): Promise<string> {
+    const contentContract = await this.getContentContract()
+    return (await contentContract.ownerOf(tokenId)) as string
+  }
+
+  async getCurrentUserAddress(): Promise<string> {
+    return await this.getUserAddress()
+  }
+
   private async getContentContract() {
     const signer = await getSigner()
     return configStore.getContract(ContractName.CONTENT_NFT, signer)

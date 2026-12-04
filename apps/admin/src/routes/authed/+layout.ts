@@ -5,6 +5,7 @@ import { goto } from '$app/navigation'
 import { configStore } from '$lib/stores/config.svelte'
 import { publisherStore } from '$lib/stores/publisher.svelte'
 import { adminStore } from '$lib/stores/admin.svelte'
+import { trustingPublishersStore } from '$lib/stores/trusting-publishers.svelte'
 
 export const prerender = false
 export const ssr = false
@@ -42,6 +43,8 @@ async function loadFunction() {
   } catch {
     console.log('no publisher data found')
   }
+
+  void trustingPublishersStore.load(trpcClient)
 
   try {
     const isClientAdmin = await trpcClient.app.checkSubIsClientAdmin.query()

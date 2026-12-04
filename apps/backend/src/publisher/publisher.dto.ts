@@ -75,6 +75,16 @@ export const publisherItemSchema = z.object({
 export const findPublishersOutputSchema = createPaginatedResponseSchema(publisherItemSchema)
 export type TFindPublishersOutput = z.infer<typeof findPublishersOutputSchema>
 
+export const publisherWithAddressItemSchema = publisherItemSchema.extend({
+  evmAddress: z.string().optional(),
+})
+
+export const getMyTrustedPersonsOutputSchema = z.array(publisherItemSchema)
+export type TGetMyTrustedPersonsOutput = z.infer<typeof getMyTrustedPersonsOutputSchema>
+
+export const getTrustingPublishersOutputSchema = z.array(publisherWithAddressItemSchema)
+export type TGetTrustingPublishersOutput = z.infer<typeof getTrustingPublishersOutputSchema>
+
 export const mintContentNftTokenInputSchema = z.object({
   tokenUri: z.string().optional(),
   licenseType: z.union([z.literal(0), z.literal(2)]),

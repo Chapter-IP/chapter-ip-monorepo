@@ -188,6 +188,7 @@ export class ContentRouter {
       metadata: input.metadata,
       tags: input.tags,
       status: input.tokenId ? (input.status ?? ContentStatus.ACTIVE) : ContentStatus.DRAFT,
+      ...(sub !== ctx.authTokenPayload.sub && { createdBySub: ctx.authTokenPayload.sub }),
     })
 
     void this.commonNotificationService.getModel().create({
@@ -218,6 +219,24 @@ export class ContentRouter {
 
     const existing = await this.contentService.findById(input.contentId)
     const tokenId = existing?.tokenId ?? input.tokenId
+
+    // Content published on behalf of another publisher can only go live once its token
+    // has actually been transferred to that publisher.
+    if (
+      existing?.createdBySub &&
+      tokenId &&
+      input.status === ContentStatus.ACTIVE &&
+      existing.status !== ContentStatus.ACTIVE
+    ) {
+      const ownerEvmAddress = await this.commonEvmService.getUserEvmAddressBySub(existing.sub)
+      const [isTokenOwner] = await this.commonContentService.verifyIsOwner(ownerEvmAddress, tokenId)
+      if (!isTokenOwner) {
+        throw new TRPCError({
+          message: 'Token has not been transferred to the content owner yet',
+          code: 'FORBIDDEN',
+        })
+      }
+    }
 
     const updated = await this.contentService.updateById(input.contentId, {
       ...(input.metadata !== undefined ? { metadata: input.metadata } : {}),

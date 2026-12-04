@@ -8,6 +8,8 @@ import type { TBuiltPaginationOptions } from '../common/model/model.dto.js'
 import { PublisherModelName, type Publisher } from './publisher.schema.js'
 import type { TFindPublishersInput } from './publisher.dto.js'
 
+const escapeRegex = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
 @Injectable()
 export class PublisherService extends CommonModelService<Publisher> {
   constructor(@InjectModel(PublisherModelName) private publisherModel: Model<Publisher>) {
@@ -18,7 +20,7 @@ export class PublisherService extends CommonModelService<Publisher> {
     const result = super.buildPaginationOptions(opts)
     result.query = {
       ...result.query,
-      ...(opts.title && { title: { $regex: opts.title, $options: 'i' } }),
+      ...(opts.title && { title: { $regex: escapeRegex(opts.title), $options: 'i' } }),
       ...(opts.sub && { sub: opts.sub }),
       ...(opts.addresses?.length && {
         evmAddress: { $in: opts.addresses.map((a) => a.toLowerCase()) },
@@ -31,6 +33,17 @@ export class PublisherService extends CommonModelService<Publisher> {
     if (ownerSub === actorSub) return false
     const owner = await this.publisherModel.exists({ sub: ownerSub, trustedPersonIds: actorSub })
     return owner != null
+  }
+
+  async findBySubs(subs: string[]) {
+    if (!subs.length) return []
+    const docs = await this.publisherModel.find({ sub: { $in: subs } }).sort({ title: 1 })
+    return docs.map((doc) => doc.toJSON())
+  }
+
+  async findTrustingPublishers(actorSub: string) {
+    const docs = await this.publisherModel.find({ trustedPersonIds: actorSub }).sort({ title: 1 })
+    return docs.map((doc) => doc.toJSON())
   }
 
   async getFiatBalance(sub: string): Promise<{ available: number; pending: number }> {

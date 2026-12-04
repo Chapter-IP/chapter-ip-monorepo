@@ -16,6 +16,7 @@
     finalizing: 'Finalizing content…',
     'saving-metadata': 'Saving metadata…',
     'updating-prices': 'Updating prices on blockchain…',
+    transferring: 'Transferring token to the owner…',
   }
 
   let fileMap = $state<FileProgressMap>({})

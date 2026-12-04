@@ -12,6 +12,8 @@
   import { appendOriginalExtension } from '$lib/helpers/work-upload'
   import { createWorkUploadServices, getLicensePrices, goToFiles, openSuccessModal } from './service/work.helpers'
   import { onDestroy } from 'svelte'
+  import PublishAsSelect from '$lib/components/PublishAsSelect.svelte'
+  import { publishAsStore } from '$lib/stores/publish-as.svelte'
   import { getWorkSampleSource, syncWorkSample } from './service/work-previews'
 
   let currentStep = $state(1)
@@ -23,6 +25,7 @@
   onDestroy(() => {
     uploadSessions.invalidate()
     workStore.reset()
+    publishAsStore.reset()
   })
 
   const buildWorkPayload = () => {
@@ -55,12 +58,14 @@
     try {
       workStore.setLoading(true)
       const trpcClient = uploadService.createTrpcClient()
+      const owner = publishAsStore.owner
       const { uploads, sampleSource, metadata, tags } = buildWorkPayload()
 
       startUploadingPhase(uploadSession.setProgress, uploads)
 
       const { contentId } = await uploadService.saveDraftContent({
         trpcClient,
+        ownerId: owner?.id,
         uploads,
         metadata,
         tags,
@@ -93,12 +98,14 @@
     try {
       workStore.setLoading(true)
       const trpcClient = uploadService.createTrpcClient()
+      const owner = publishAsStore.owner
       const { uploads, sampleSource, metadata, tags } = buildWorkPayload()
 
       startUploadingPhase(uploadSession.setProgress, uploads)
 
       const { contentId, keys } = await uploadService.saveDraftContent({
         trpcClient,
+        ownerId: owner?.id,
         uploads,
         metadata,
         tags,
@@ -118,8 +125,15 @@
 
       uploadSession.setProgress({ phase: 'minting', overallProgress: 1 })
       const tokenId = await uploadService.mintContent(getLicensePrices($workStore.licensing))
-      uploadSession.setProgress({ phase: 'finalizing', overallProgress: 1 })
-      await uploadService.finalizeContent({ trpcClient, contentId, metadata, tokenId, tags })
+      await uploadService.publishMinted({
+        trpcClient,
+        contentId,
+        metadata,
+        tokenId,
+        tags,
+        owner,
+        onPhase: (phase) => uploadSession.setProgress({ phase, overallProgress: 1 }),
+      })
 
       uploadSession.setProgress({ phase: 'saving-metadata', overallProgress: 1 })
       await uploadService.saveMetadata({
@@ -147,6 +161,10 @@
 <div class="min-h-screen rounded-3xl p-5 shadow-md md:p-12.5 bg-[#f8f5f1]">
   <div class="max-w-250">
     <UploadStepHeader {currentStep} />
+
+    {#if currentStep !== 2}
+      <PublishAsSelect />
+    {/if}
 
     {#if currentStep === 1}
       <UploadWorkStep bind:currentStep onSaveDraft={onSaveDraftClick} />

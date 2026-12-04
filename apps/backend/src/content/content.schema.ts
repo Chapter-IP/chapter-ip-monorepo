@@ -15,6 +15,8 @@ export const ContentSchemaDefinition = z.object({
   metadata: withMongoose(z.custom<Record<string, unknown>>().default({}), { type: 'Mixed' }),
   tags: withMongoose(z.array(z.string()).default([]), { required: false }),
   status: z.enum(ContentStatus).default(ContentStatus.ACTIVE),
+  // sub of the trusted person who published this content on behalf of `sub`
+  createdBySub: z.string().optional(),
 })
 
 export type Content = z.infer<typeof ContentSchemaDefinition> & {
@@ -40,6 +42,7 @@ export const ContentSchema = createMongooseSchema(ContentSchemaDefinition, {
 // zod-mongoose currently marks every array as required; preserve the previous optional Mongoose path.
 ContentSchema.path('tags').required(false)
 ContentSchema.index({ sub: 1 })
+ContentSchema.index({ createdBySub: 1 }, { sparse: true })
 ContentSchema.index(
   { contractAddress: 1, tokenId: 1 },
   {

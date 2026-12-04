@@ -14,6 +14,8 @@
   import { modals, type ModalProps } from 'svelte-modals'
   import { ConfirmModal, type TConfirmModalProps } from '@repo/ui-components'
   import { onDestroy } from 'svelte'
+  import PublishAsSelect from '$lib/components/PublishAsSelect.svelte'
+  import { publishAsStore } from '$lib/stores/publish-as.svelte'
   import { openMarketplaceAndGoToDashboard } from '$lib/helpers/marketplace'
   import {
     createLikenessFileNames,
@@ -32,6 +34,7 @@
   onDestroy(() => {
     uploadSessions.invalidate()
     likenessStore.reset()
+    publishAsStore.reset()
   })
 
   const buildLikenessPayload = () => {
@@ -80,12 +83,14 @@
     try {
       likenessStore.setLoading(true)
       const trpcClient = uploadService.createTrpcClient()
+      const owner = publishAsStore.owner
       const { uploads, metadata } = buildLikenessPayload()
 
       startUploadingPhase(uploadSession.setProgress, uploads)
 
       await uploadService.saveDraftContent({
         trpcClient,
+        ownerId: owner?.id,
         uploads,
         metadata,
         onUploadProgress: uploadSession.setProgress,
@@ -106,12 +111,14 @@
     try {
       likenessStore.setLoading(true)
       const trpcClient = uploadService.createTrpcClient()
+      const owner = publishAsStore.owner
       const { uploads, metadata } = buildLikenessPayload()
 
       startUploadingPhase(uploadSession.setProgress, uploads)
 
       const { contentId, keys } = await uploadService.saveDraftContent({
         trpcClient,
+        ownerId: owner?.id,
         uploads,
         metadata,
         onUploadProgress: uploadSession.setProgress,
@@ -126,8 +133,14 @@
           ? Number($likenessStore.licensing.licensePrices.perpetual)
           : 0,
       })
-      uploadSession.setProgress({ phase: 'finalizing', overallProgress: 1 })
-      await uploadService.finalizeContent({ trpcClient, contentId, metadata, tokenId })
+      await uploadService.publishMinted({
+        trpcClient,
+        contentId,
+        metadata,
+        tokenId,
+        owner,
+        onPhase: (phase) => uploadSession.setProgress({ phase, overallProgress: 1 }),
+      })
 
       uploadSession.setProgress({ phase: 'saving-metadata', overallProgress: 1 })
       const stagename = $likenessStore.profile.stageName
@@ -173,6 +186,10 @@
 
 <div class="min-h-xl rounded-3xl p-5 shadow-md md:p-10 bg-[#f8f5f1]">
   <UploadStepHeader {currentStep} />
+
+  {#if currentStep !== 2}
+    <PublishAsSelect />
+  {/if}
 
   {#if currentStep === 1}
     <UploadLikenessStep bind:currentStep onSaveDraft={onSaveDraftClick} />

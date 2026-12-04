@@ -14,6 +14,8 @@
   import UploadProgressModal from '$lib/components/UploadProgressModal.svelte'
   import { notify, ToastType } from '@repo/ui-components'
   import { onDestroy, onMount } from 'svelte'
+  import OnBehalfBanner from '$lib/components/OnBehalfBanner.svelte'
+  import { getOnBehalfOwner, isOwnedByCurrentUser } from '$lib/upload/on-behalf'
   import { STATUS, type StatusValue } from '../constants/constants'
   import type { ExistingContentFile } from '../types/work-store.types'
   import { createWorkUploadServices, getLicensePrices, goToFiles, openSuccessModal } from '../service/work.helpers'
@@ -187,16 +189,19 @@
     uploadSession: UploadSession,
     { contentId, metadata, trpcClient, tags }: Awaited<ReturnType<typeof saveCurrentContent>>,
   ) => {
+    const owner = await getOnBehalfOwner(data.sub)
+
     uploadSession.setProgress({ phase: 'minting', overallProgress: 1 })
     const tokenId = await uploadService.mintContent(getLicensePrices($workStore.licensing))
 
-    uploadSession.setProgress({ phase: 'finalizing', overallProgress: 1 })
-    await uploadService.finalizeContent({
+    await uploadService.publishMinted({
       contentId,
       metadata,
       tokenId,
       trpcClient,
       tags,
+      owner,
+      onPhase: (phase) => uploadSession.setProgress({ phase, overallProgress: 1 }),
     })
 
     return tokenId
@@ -224,7 +229,8 @@
         const savedContent = await saveCurrentContent(uploadSession)
         const tokenId = data.tokenId ?? (await activateContent(uploadSession, savedContent))
 
-        if (data.tokenId) {
+        // On-chain prices can only be changed by the token owner.
+        if (data.tokenId && isOwnedByCurrentUser(data.sub)) {
           uploadSession.setProgress({ phase: 'updating-prices', overallProgress: 1 })
           await uploadService.updateContentPrices({
             tokenId,
@@ -244,6 +250,7 @@
 <div class="min-h-xl rounded-3xl p-5 shadow-md md:p-12.5 bg-[#f8f5f1]">
   <div class="max-w-250">
     <UploadStepHeader {currentStep} />
+    <OnBehalfBanner content={data} {uploadService} />
 
     {#if currentStep === 1}
       <UploadWorkStep bind:currentStep onSaveDraft={!data.tokenId ? onSaveDraftClick : undefined} />

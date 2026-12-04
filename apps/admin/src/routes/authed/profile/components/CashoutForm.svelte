@@ -30,9 +30,8 @@
   } = $props()
 </script>
 
-<div class="w-full max-w-2xl rounded-lg border border-[#dddddd] p-6">
-  <h2 class="text-[22px] font-semibold text-dark">Cash out</h2>
-  <p class="mt-1 text-sm text-[#69656d]">
+<div class="w-full">
+  <p class="text-sm text-[#69656d]">
     {#if loading}
       Loading your balance…
     {:else}
@@ -48,7 +47,7 @@
     {/if}
   </div>
 
-  <div class="mt-6 grid w-full max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2">
+  <div class="mt-6 grid w-full grid-cols-1 gap-4 sm:grid-cols-2">
     <div class="w-full">
       <label for="cashout-method" class="mb-2.5 block text-sm font-medium text-[#69656d]">
         Cash out with: <span class="text-[#ef476f]">* required</span>
@@ -86,7 +85,7 @@
     </div>
   </div>
 
-  <div class="mt-10 flex justify-end">
+  <div class="mt-6 flex justify-end">
     <button
       type="button"
       disabled={!canSubmit}

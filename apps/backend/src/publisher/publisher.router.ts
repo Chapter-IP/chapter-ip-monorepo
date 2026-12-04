@@ -21,6 +21,10 @@ import {
   type TFindPublishersOutput,
   getMyBalanceOutputSchema,
   type TGetMyBalanceOutput,
+  getMyTrustedPersonsOutputSchema,
+  type TGetMyTrustedPersonsOutput,
+  getTrustingPublishersOutputSchema,
+  type TGetTrustingPublishersOutput,
   mintContentNftTokenInputSchema,
   type TMintContentNftTokenInput,
   mintContentNftTokenOutputSchema,
@@ -107,6 +111,23 @@ export class PublisherRouter {
   async findPublishers(@Input() input: TFindPublishersInput): Promise<TFindPublishersOutput> {
     const paginationOptions = this.publisherService.buildPaginationOptions(input)
     return await this.publisherService.paginate(paginationOptions)
+  }
+
+  @UseMiddlewares(AuthMiddleware)
+  @Query({
+    output: getMyTrustedPersonsOutputSchema,
+  })
+  async getMyTrustedPersons(@Ctx() ctx: TAppContextWithTokenPayload): Promise<TGetMyTrustedPersonsOutput> {
+    const me = await this.publisherService.getModel().findOne({ sub: ctx.authTokenPayload.sub })
+    return await this.publisherService.findBySubs(me?.trustedPersonIds ?? [])
+  }
+
+  @UseMiddlewares(AuthMiddleware)
+  @Query({
+    output: getTrustingPublishersOutputSchema,
+  })
+  async getTrustingPublishers(@Ctx() ctx: TAppContextWithTokenPayload): Promise<TGetTrustingPublishersOutput> {
+    return await this.publisherService.findTrustingPublishers(ctx.authTokenPayload.sub)
   }
 
   @UseMiddlewares(AuthMiddleware)
