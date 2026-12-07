@@ -1,23 +1,16 @@
-import { authStore } from '$lib'
-import { createClient } from '@repo/trpc/client'
+import { loadEditableContent } from '$lib/helpers/content-access'
 import { loadExistingFiles } from '../stores/location-store'
 import type { PageLoad } from './$types'
 
 export const load: PageLoad = async ({ params, parent }) => {
   await parent()
-  const trpcClient = createClient({
-    trpcUrl: import.meta.env.VITE_TRPC_URL || 'http://localhost:8060/trpc',
-    getAccessTokenFn: () => authStore.state.accessToken!,
-  })
-  const content = await trpcClient.contents.getContentById.query({
-    id: params.id,
-  })
-  const {
-    files: existingFiles,
-    allFiles: allExistingFiles,
-    previewUrl: existingPreviewUrl,
-    previewFileIds: existingPreviewFileIds,
-  } = await loadExistingFiles(content, trpcClient)
+  const { content, files } = await loadEditableContent(params.id, loadExistingFiles)
 
-  return { ...content, existingFiles, allExistingFiles, existingPreviewUrl, existingPreviewFileIds }
+  return {
+    ...content,
+    existingFiles: files.files,
+    allExistingFiles: files.allFiles,
+    existingPreviewUrl: files.previewUrl,
+    existingPreviewFileIds: files.previewFileIds,
+  }
 }

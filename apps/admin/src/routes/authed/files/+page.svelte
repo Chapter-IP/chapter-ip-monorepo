@@ -11,6 +11,7 @@
   import { TABLE_PAGE_SIZE } from '$lib/constants'
   import { STATUS, type StatusValue } from '../../authed/likeness/constants/constants'
   import { getTrpcClient } from '$lib/stores/trpc-client'
+  import { ACCESS_REVOKED_MESSAGE } from '$lib/helpers/content-access'
   import { ConfirmModal, notify, ToastType, type TConfirmModalProps } from '@repo/ui-components'
   import { modals, type ModalProps } from 'svelte-modals'
 
@@ -66,6 +67,7 @@
         licenseType: getLicenseTypes(item.metadata as TMetadata),
         status: statusById[item.id] ?? item.status,
         publishedFor: item.publishedFor,
+        accessRevoked: item.accessRevoked,
         publishedBy: item.publishedBy,
         sales: item.statistic?.boughtLicensesAmount ?? 0,
         revenue: item.statistic?.revenue ?? { fiat: '0', token: '0', eth: '0' },
@@ -209,12 +211,20 @@
                       ? 'bg-[#ece7df]'
                       : i % 2 === 0
                         ? 'bg-[#f8f5f1]'
-                        : 'bg-cream'}"
+                        : 'bg-cream'} {row.accessRevoked ? 'opacity-60' : ''}"
+                    aria-disabled={row.accessRevoked}
                   >
                     <td class="px-4 py-1.5">{formatDate(row.item.createdAt)}</td>
                     <td class="px-4 py-1.5">
                       <div>{row.listingName}</div>
-                      {#if row.publishedFor}
+                      {#if row.accessRevoked}
+                        <span
+                          class="mt-0.5 inline-block rounded-full bg-[#ece7df] px-2 py-0.5 text-[11px] font-medium text-dark/60"
+                          title={ACCESS_REVOKED_MESSAGE}
+                        >
+                          for {row.publishedFor} · access revoked
+                        </span>
+                      {:else if row.publishedFor}
                         <span
                           class="mt-0.5 inline-block rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary"
                         >
@@ -249,12 +259,14 @@
                       ${formatKM(Number(row.revenue.fiat) / 1e2)}
                     </td>
                     <td class="px-4 py-1.5 text-right">
-                      <RowActionMenu
-                        items={getMenuItems(row.id, row.item.metadata?.type, row.status as StatusValue)}
-                        buttonLabel={`Open actions for ${row.listingName || 'listing'}`}
-                        onOpenChange={(open) => (activeMenuRow = open ? row.id : null)}
-                        onSelect={(item) => handleMenuSelect(item, row)}
-                      />
+                      {#if !row.accessRevoked}
+                        <RowActionMenu
+                          items={getMenuItems(row.id, row.item.metadata?.type, row.status as StatusValue)}
+                          buttonLabel={`Open actions for ${row.listingName || 'listing'}`}
+                          onOpenChange={(open) => (activeMenuRow = open ? row.id : null)}
+                          onSelect={(item) => handleMenuSelect(item, row)}
+                        />
+                      {/if}
                     </td>
                   </tr>
                 {/each}

@@ -35,6 +35,7 @@ async function loadFunction() {
   configStore.set(config)
 
   const sub = await authStore.getSubFromToken()
+  publisherStore.setData({ sub: sub ?? undefined })
   try {
     const publisher = await trpcClient.publishers.getPublisher.query({
       sub: sub!,

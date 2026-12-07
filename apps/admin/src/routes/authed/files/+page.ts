@@ -1,6 +1,7 @@
 import { authStore } from '$lib'
 import { configStore, ContractName } from '$lib/stores/config.svelte'
 import { fetchPublisherTitles } from '$lib/services/publisher'
+import { canEditContent } from '$lib/helpers/content-access'
 import { createClient } from '@repo/trpc/client'
 
 export const load = async () => {
@@ -43,6 +44,7 @@ export const load = async () => {
           ? await trpcClient.contents.getContentStatistic.query({ tokenId: item.tokenId })
           : undefined,
         publishedFor: forSub ? titleBySub.get(forSub) || 'another publisher' : undefined,
+        accessRevoked: forSub ? !(await canEditContent(forSub)) : false,
         publishedBy: bySub ? titleBySub.get(bySub) || 'a trusted person' : undefined,
       }
     }),

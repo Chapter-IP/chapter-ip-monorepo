@@ -164,7 +164,6 @@ export class ContentService {
       if (licenseTokenId) {
         return this.commonLicenseService.verify(sub, subEvmAddress, parent.tokenId, licenseTokenId)
       }
-      return this.verifyIsOwner(subEvmAddress, parent.tokenId)
     }
 
     return this.verifyIsOwnerById(sub, contentId)
