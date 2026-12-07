@@ -13,7 +13,8 @@ export class PublisherApiKeyMiddleware implements TRPCMiddleware {
 
   async use(opts: MiddlewareOptions) {
     const ctx = opts.ctx as TAppContext
-    const apiKeyIdentity = await this.keys.authenticate(ctx.req.headers['x-chapterip-api-key'])
+    const key = ctx.req.headers['x-chapterip-api-key']
+    const apiKeyIdentity = await this.keys.authenticate(`${key}`)
     return opts.next({ ctx: { ...ctx, apiKeyIdentity } })
   }
 }

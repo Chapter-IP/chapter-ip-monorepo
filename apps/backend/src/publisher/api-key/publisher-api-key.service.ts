@@ -79,10 +79,7 @@ export class PublisherApiKeyService {
     return metadata(key)
   }
 
-  async authenticate(apiKey: string | string[] | undefined): Promise<TApiKeyIdentity> {
-    if (typeof apiKey !== 'string' || !/^cip_[\w-]{43}$/.test(apiKey)) {
-      throw new TRPCError({ code: 'UNAUTHORIZED', message: 'Invalid API key' })
-    }
+  async authenticate(apiKey: string): Promise<TApiKeyIdentity> {
     const key = await this.keys.findOne(
       {
         digest: digestKey(apiKey),
