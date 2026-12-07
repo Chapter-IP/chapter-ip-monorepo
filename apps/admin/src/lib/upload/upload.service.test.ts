@@ -719,19 +719,6 @@ describe('UploadService', () => {
     })
   })
 
-  it('reports whether the current user still holds the token', async () => {
-    const blockchainService = {
-      getTokenOwner: vi.fn().mockResolvedValue('0xABC'),
-      getUserAddress: vi.fn().mockResolvedValue('0xabc'),
-    }
-    const service = createService(blockchainService)
-
-    const held = await service.isTokenHeldByCurrentUser('token-id')
-
-    expect(held).toBe(true)
-    expect(blockchainService.getTokenOwner).toHaveBeenCalledWith('token-id')
-  })
-
   describe('uploadPreviewImage', () => {
     it('uploads a watermarked preview file and registers it with the preview bucket', async () => {
       const file = new File(['data'], 'photo.png', { type: 'image/png' })

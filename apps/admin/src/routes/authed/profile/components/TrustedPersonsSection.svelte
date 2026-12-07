@@ -8,7 +8,7 @@
     fetchMyTrustedPersons,
     saveTrustedPersons,
     searchPublishers,
-    type TPublisherItem,
+    type TTrustedPerson,
   } from '$lib/services/publisher'
   import PrimaryButton from '$lib/components/PrimaryButton.svelte'
   import { getErrorMessage } from '$lib/helpers/error'
@@ -16,13 +16,13 @@
 
   let { trpcClient }: { trpcClient: TRPCClient<AppRouter> } = $props()
 
-  let selected = $state<TPublisherItem[]>([])
+  let selected = $state<TTrustedPerson[]>([])
   let savedIds = $state<string[]>([])
   let loading = $state(true)
   let saving = $state(false)
 
   let query = $state('')
-  let results = $state<TPublisherItem[]>([])
+  let results = $state<TTrustedPerson[]>([])
   let searching = $state(false)
   let dropdownOpen = $state(false)
   let highlighted = $state(0)
@@ -73,7 +73,7 @@
     }, 300)
   }
 
-  function add(person: TPublisherItem) {
+  function add(person: TTrustedPerson) {
     selected = [...selected, person]
     query = ''
     results = []

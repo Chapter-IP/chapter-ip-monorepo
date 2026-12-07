@@ -39,6 +39,13 @@ const config = {
   license: {
     oneTimeLinkActiveHours: 72,
   },
+  messaging: {
+    sendgridApiKey: '',
+    fromEmail: 'no-reply@credenza3.com',
+  },
+  publisherInvite: {
+    activeHours: 168,
+  },
 }
 
 export default () => withEnvOverrides(config)

@@ -1,7 +1,6 @@
 <script lang="ts">
   import PrimaryButton from '$lib/components/PrimaryButton.svelte'
   import { publisherStore } from '$lib/stores/publisher.svelte'
-  import { trustingPublishersStore } from '$lib/stores/trusting-publishers.svelte'
   import EditPublisher from './components/EditPublisher.svelte'
   import ProfileCard from './components/ProfileCard.svelte'
   import CashoutForm from './components/CashoutForm.svelte'
@@ -180,11 +179,7 @@
         </ProfileCard>
       </div>
 
-      <div
-        class="grid grid-cols-1 gap-6 {trustingPublishersStore.items.length
-          ? 'xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'
-          : ''}"
-      >
+      <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <TrustedPersonsSection trpcClient={data.trpcClient} />
         <TrustingPublishersList />
       </div>

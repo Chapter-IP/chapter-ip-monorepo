@@ -3,6 +3,7 @@ import type { AppRouter, RouterOutputs, TRPCClient } from '@repo/trpc/client'
 import { getTrpcClient } from '$lib/stores/trpc-client'
 import { trustingPublishersStore } from '$lib/stores/trusting-publishers.svelte'
 import { isOwnedByCurrentUser } from '$lib/upload/on-behalf'
+import { getTrpcErrorCode } from '$lib/helpers/error'
 
 export type TEditableContent = RouterOutputs['contents']['getContentById']
 
@@ -15,12 +16,6 @@ export async function canEditContent(contentSub: string): Promise<boolean> {
   if (isOwnedByCurrentUser(contentSub)) return true
   await trustingPublishersStore.ready()
   return Boolean(trustingPublishersStore.findBySub(contentSub))
-}
-
-function getTrpcErrorCode(err: unknown): string | undefined {
-  if (typeof err !== 'object' || err === null || !('data' in err)) return undefined
-  const data = (err as { data?: { code?: unknown } }).data
-  return typeof data?.code === 'string' ? data.code : undefined
 }
 
 function rethrowAsPageError(err: unknown): never {

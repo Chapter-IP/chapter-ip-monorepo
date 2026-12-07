@@ -18,7 +18,6 @@
   let { content, uploadService }: { content: TContent; uploadService: UploadService } = $props()
 
   let titleBySub = $state(new Map<string, string>())
-  let transferPending = $state(false)
   let transferring = $state(false)
 
   const isOnBehalf = $derived(!isOwnedByCurrentUser(content.sub))
@@ -27,22 +26,18 @@
       ? content.createdBySub
       : undefined,
   )
+  const activationPending = $derived(
+    isOnBehalf &&
+      Boolean(content.tokenId) &&
+      content.status === STATUS.DRAFT &&
+      content.createdBySub === publisherStore.sub,
+  )
   const ownerTitle = $derived(titleBySub.get(content.sub) || 'another publisher')
   const creatorTitle = $derived((creatorSub && titleBySub.get(creatorSub)) || 'a trusted person')
 
   $effect(() => {
     const subs = isOnBehalf ? [content.sub] : creatorSub ? [creatorSub] : []
     if (subs.length) void fetchPublisherTitles(getTrpcClient(), subs).then((titles) => (titleBySub = titles))
-  })
-
-  $effect(() => {
-    const { tokenId, status, createdBySub } = content
-    transferPending = false
-    if (!isOnBehalf || !tokenId || status !== STATUS.DRAFT || createdBySub !== publisherStore.sub) return
-    uploadService
-      .isTokenHeldByCurrentUser(tokenId)
-      .then((held) => (transferPending = held))
-      .catch(() => (transferPending = false))
   })
 
   async function finishTransfer() {
@@ -57,11 +52,11 @@
         tokenId: content.tokenId,
         trpcClient: getTrpcClient(),
       })
-      notify(`Token transferred to ${owner.title}`, ToastType.SUCCESS)
+      notify(`Published for ${owner.title}`, ToastType.SUCCESS)
       location.reload()
     } catch (error) {
-      console.error('Failed to finish transfer', error)
-      notify(getErrorMessage(error, 'Failed to transfer token'), ToastType.FAIL)
+      console.error('Failed to finish publishing', error)
+      notify(getErrorMessage(error, 'Failed to finish publishing'), ToastType.FAIL)
     } finally {
       transferring = false
     }
@@ -73,10 +68,10 @@
     <p>
       You are editing content owned by <b>{ownerTitle}</b>. On-chain license prices can only be changed by the owner.
     </p>
-    {#if transferPending}
+    {#if activationPending}
       <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <span class="text-[#69656d]">The token was minted but has not been transferred to the owner yet.</span>
-        <PrimaryButton loading={transferring} onclick={finishTransfer}>Finish transfer</PrimaryButton>
+        <span class="text-[#69656d]">The token was minted but the listing has not been published yet.</span>
+        <PrimaryButton loading={transferring} onclick={finishTransfer}>Finish publishing</PrimaryButton>
       </div>
     {/if}
   </div>

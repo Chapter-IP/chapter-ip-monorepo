@@ -6,13 +6,15 @@ import { configStore } from '$lib/stores/config.svelte'
 import { publisherStore } from '$lib/stores/publisher.svelte'
 import { adminStore } from '$lib/stores/admin.svelte'
 import { trustingPublishersStore } from '$lib/stores/trusting-publishers.svelte'
+import { rememberPostLoginPath } from '$lib/helpers/post-login-redirect'
+import type { LayoutLoadEvent } from './$types'
 
 export const prerender = false
 export const ssr = false
 
 let authInitialized = false
 
-async function loadFunction() {
+async function loadFunction({ url }: LayoutLoadEvent) {
   if (!browser) return {}
 
   if (!authInitialized) {
@@ -23,6 +25,8 @@ async function loadFunction() {
   const accessToken = await authStore.getAccessToken()
 
   if (!accessToken) {
+    rememberPostLoginPath(url.pathname)
+    if (url.pathname.startsWith('/authed/invites/')) return authStore.startLogin()
     return goto(`/`)
   }
 

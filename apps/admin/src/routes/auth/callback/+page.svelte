@@ -2,6 +2,7 @@
   import { authStore } from '$lib'
   import { onMount } from 'svelte'
   import { page } from '$app/state'
+  import { takePostLoginPath } from '$lib/helpers/post-login-redirect'
 
   onMount(async () => {
     const code = page.url.searchParams.get('code')
@@ -9,7 +10,7 @@
 
     if (code && state) {
       try {
-        await authStore.exchangeCodeForTokens(code, state, '/authed/files')
+        await authStore.exchangeCodeForTokens(code, state, takePostLoginPath('/authed/files'))
       } catch (error) {
         console.error('Auth callback error:', error)
       }

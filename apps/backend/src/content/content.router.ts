@@ -219,19 +219,8 @@ export class ContentRouter {
     const existing = await this.contentService.findById(input.contentId)
     const tokenId = existing?.tokenId ?? input.tokenId
 
-    if (
-      existing?.createdBySub &&
-      tokenId &&
-      input.status === ContentStatus.ACTIVE &&
-      existing.status !== ContentStatus.ACTIVE
-    ) {
-      const [isTokenOwner] = await this.commonContentService.verifySubIsTokenOwner(existing.sub, tokenId)
-      if (!isTokenOwner) {
-        throw new TRPCError({
-          message: 'Token has not been transferred to the content owner yet',
-          code: 'FORBIDDEN',
-        })
-      }
+    if (existing && (input.status ?? existing.status) === ContentStatus.ACTIVE) {
+      await this.assertOnBehalfTokenTransferred(existing, ctx.authTokenPayload.sub, tokenId)
     }
 
     const updated = await this.contentService.updateById(input.contentId, {
@@ -550,6 +539,25 @@ export class ContentRouter {
       },
       chainId: Number(network.chainId),
       env: env!,
+    }
+  }
+
+  private async assertOnBehalfTokenTransferred(
+    content: { sub: string; createdBySub?: string },
+    actorSub: string,
+    tokenId: string | undefined,
+  ): Promise<void> {
+    if (content.sub === actorSub) return
+    const actsOnBehalf =
+      content.createdBySub === actorSub || (await this.publisherService.isTrustedPerson(content.sub, actorSub))
+    if (!actsOnBehalf) return
+
+    if (!tokenId) {
+      throw new TRPCError({ message: 'Content must be minted before it can be activated', code: 'FORBIDDEN' })
+    }
+    const [isTokenOwner] = await this.commonContentService.verifySubIsTokenOwner(content.sub, tokenId)
+    if (!isTokenOwner) {
+      throw new TRPCError({ message: 'Token has not been transferred to the content owner yet', code: 'FORBIDDEN' })
     }
   }
 }

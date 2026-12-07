@@ -389,18 +389,10 @@ export default class UploadService {
     if (!owner.evmAddress) {
       throw new Error(`${owner.title || 'The publisher'} has no wallet address yet`)
     }
-    if (await this.isTokenHeldBy(tokenId, owner.evmAddress)) return
+    const tokenOwner = await this.blockchainService.getTokenOwner(tokenId)
+    if (tokenOwner.toLowerCase() === owner.evmAddress.toLowerCase()) return
 
     await this.blockchainService.transferToken(tokenId, owner.evmAddress)
-  }
-
-  async isTokenHeldByCurrentUser(tokenId: string): Promise<boolean> {
-    return this.isTokenHeldBy(tokenId, await this.blockchainService.getUserAddress())
-  }
-
-  private async isTokenHeldBy(tokenId: string, address: string): Promise<boolean> {
-    const tokenOwner = await this.blockchainService.getTokenOwner(tokenId)
-    return tokenOwner.toLowerCase() === address.toLowerCase()
   }
 
   async updateContentMetadata({

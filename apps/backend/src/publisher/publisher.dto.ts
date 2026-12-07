@@ -75,11 +75,13 @@ export const publisherItemSchema = z.object({
 export const findPublishersOutputSchema = createPaginatedResponseSchema(publisherItemSchema)
 export type TFindPublishersOutput = z.infer<typeof findPublishersOutputSchema>
 
-export const publisherWithAddressItemSchema = publisherItemSchema.extend({
+const publicPublisherItemSchema = publisherItemSchema.omit({ trustedPersonIds: true })
+
+export const publisherWithAddressItemSchema = publicPublisherItemSchema.extend({
   evmAddress: z.string().optional(),
 })
 
-export const getMyTrustedPersonsOutputSchema = z.array(publisherItemSchema)
+export const getMyTrustedPersonsOutputSchema = z.array(publicPublisherItemSchema)
 export type TGetMyTrustedPersonsOutput = z.infer<typeof getMyTrustedPersonsOutputSchema>
 
 export const getTrustingPublishersOutputSchema = z.array(publisherWithAddressItemSchema)

@@ -1,7 +1,7 @@
 import { notify, ToastType } from '@repo/ui-components'
 import type { TRPCClient, AppRouter, RouterOutputs } from '@repo/trpc/client'
 
-export type TPublisherItem = RouterOutputs['publishers']['findPublishers']['items'][number]
+export type TTrustedPerson = RouterOutputs['publishers']['getMyTrustedPersons'][number]
 export type TTrustingPublisher = RouterOutputs['publishers']['getTrustingPublishers'][number]
 export type TContentOwner = Pick<TTrustingPublisher, 'id' | 'title' | 'evmAddress'>
 

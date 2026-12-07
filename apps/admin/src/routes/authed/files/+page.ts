@@ -4,6 +4,8 @@ import { fetchPublisherTitles } from '$lib/services/publisher'
 import { canEditContent } from '$lib/helpers/content-access'
 import { createClient } from '@repo/trpc/client'
 
+const PAGE_LIMIT = '100'
+
 export const load = async () => {
   const trpcClient = createClient({
     trpcUrl: import.meta.env.VITE_TRPC_URL || 'http://localhost:8060/trpc',
@@ -14,16 +16,29 @@ export const load = async () => {
 
   const sub = (await authStore.getSubFromToken()) ?? undefined
   const contractAddress = configStore.getContractAddress(ContractName.CONTENT_NFT)
-  const [paginatedResponse, publishedForOthers] = await Promise.all([
-    trpcClient.contents.findContent.query({ sub, contractAddress }),
-    sub ? trpcClient.contents.findContent.query({ createdBySub: sub, contractAddress }).catch(() => null) : null,
+  const findAllContent = async (filter: { sub?: string; createdBySub?: string }) => {
+    const items = []
+    let cursor: string | undefined
+    do {
+      const page = await trpcClient.contents.findContent.query({
+        ...filter,
+        contractAddress,
+        limit: PAGE_LIMIT,
+        ...(cursor ? { cursor } : {}),
+      })
+      items.push(...page.items)
+      cursor = page.cursor.next ?? undefined
+    } while (cursor)
+    return items
+  }
+
+  const [ownItems, publishedForOthers] = await Promise.all([
+    findAllContent({ sub }),
+    sub ? findAllContent({ createdBySub: sub }).catch(() => []) : [],
   ])
 
-  const ownItemIds = new Set(paginatedResponse.items.map((item) => item.id))
-  const allItems = [
-    ...paginatedResponse.items,
-    ...(publishedForOthers?.items ?? []).filter((item) => !ownItemIds.has(item.id)),
-  ]
+  const ownItemIds = new Set(ownItems.map((item) => item.id))
+  const allItems = [...ownItems, ...publishedForOthers.filter((item) => !ownItemIds.has(item.id))]
 
   const publishedForSub = (item: (typeof allItems)[number]) => (item.sub !== sub ? item.sub : undefined)
   const publishedBySub = (item: (typeof allItems)[number]) =>
@@ -50,5 +65,5 @@ export const load = async () => {
     }),
   )
 
-  return { ...paginatedResponse, items }
+  return { items }
 }
