@@ -34,7 +34,9 @@ export class PublisherInviteService {
   ) {}
 
   async send(inviterSub: string, email: string, origin: string | undefined): Promise<void> {
-    const appUrl = await this.resolveAppUrl(origin)
+    if (!origin) {
+      throw new TRPCError({ message: 'Cannot build the invite link: request has no origin', code: 'BAD_REQUEST' })
+    }
 
     const inviter = await this.publisherService.getModel().findOne({ sub: inviterSub })
     if (!inviter) {
@@ -64,7 +66,7 @@ export class PublisherInviteService {
       buildPublisherInviteEmail({
         to: email,
         inviterTitle: inviter.title,
-        acceptUrl: `${appUrl}/authed/invites/${token}`,
+        acceptUrl: `${origin}/authed/invites/${token}`,
       }),
     )
   }
@@ -107,17 +109,6 @@ export class PublisherInviteService {
     const invite = await this.findAnswerableInvite(token, currentSub)
     invite.status = PublisherInviteStatus.DECLINED
     await invite.save()
-  }
-
-  private async resolveAppUrl(origin: string | undefined): Promise<string> {
-    const client = await this.clientService.getActiveClient()
-    const allowedOrigins = new Set(
-      client.callback_uris.flatMap((uri) => (URL.canParse(uri) ? [new URL(uri).origin] : [])),
-    )
-    if (!origin || !allowedOrigins.has(origin)) {
-      throw new TRPCError({ message: 'Invites can only be sent from the Chapter IP admin app', code: 'BAD_REQUEST' })
-    }
-    return origin
   }
 
   private async findByToken(token: string): Promise<TPublisherInviteDocument> {

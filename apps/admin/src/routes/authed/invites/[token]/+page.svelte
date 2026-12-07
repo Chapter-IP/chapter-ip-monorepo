@@ -34,7 +34,7 @@
         await declinePublisherInvite(getTrpcClient(), data.token)
         notify('Invite declined', ToastType.SUCCESS)
       }
-      await goto('/authed/profile')
+      await goto('/authed/profile', { invalidateAll: true })
     } catch (error) {
       notify(getErrorMessage(error, 'Failed to answer the invite'), ToastType.FAIL)
     } finally {

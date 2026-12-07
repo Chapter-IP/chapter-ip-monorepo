@@ -179,10 +179,8 @@
         </ProfileCard>
       </div>
 
-      <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <TrustedPersonsSection trpcClient={data.trpcClient} />
-        <TrustingPublishersList />
-      </div>
+      <TrustedPersonsSection trpcClient={data.trpcClient} />
+      <TrustingPublishersList />
 
       <ProfileCard title="Cash out requests">
         <CashoutRequestsList

@@ -23,7 +23,7 @@ const hash = (token: string) => createHash('sha256').update(token).digest('hex')
 const inviteModel = { findOne: vi.fn(), create: vi.fn(), deleteMany: vi.fn() }
 const publisherModel = { findOne: vi.fn(), create: vi.fn() }
 const publishers = { getModel: () => publisherModel, isTrustedPerson: vi.fn() }
-const accounts = { findOrCreateAccountByEmail: vi.fn(), getActiveClient: vi.fn() }
+const accounts = { findOrCreateAccountByEmail: vi.fn() }
 const evm = { getUserEvmAddressBySub: vi.fn() }
 const messaging = { sendEmail: vi.fn() }
 const config = { getOrThrow: (key: string) => ({ 'publisherInvite.activeHours': 24 })[key] }
@@ -61,7 +61,6 @@ beforeEach(() => {
   publishers.isTrustedPerson.mockResolvedValue(false)
   accounts.findOrCreateAccountByEmail.mockResolvedValue(INVITEE)
   evm.getUserEvmAddressBySub.mockResolvedValue('0xinvitee')
-  accounts.getActiveClient.mockResolvedValue({ callback_uris: [`${ORIGIN}/auth/callback`, 'not a url'] })
 })
 
 describe('send', () => {
@@ -95,13 +94,10 @@ describe('send', () => {
     expect(inviteModel.deleteMany).toHaveBeenCalledBefore(inviteModel.create)
   })
 
-  it.each([
-    ['an origin that is not a registered app', 'https://evil.example'],
-    ['a missing origin', undefined],
-  ])('rejects %s', async (_case, origin) => {
-    const act = () => service.send(INVITER, EMAIL, origin)
+  it('rejects a request without an origin', async () => {
+    const act = () => service.send(INVITER, EMAIL, undefined)
 
-    await expect(act()).rejects.toThrow('Invites can only be sent from the Chapter IP admin app')
+    await expect(act()).rejects.toMatchObject({ code: 'BAD_REQUEST' })
     expect(inviteModel.create).not.toHaveBeenCalled()
     expect(messaging.sendEmail).not.toHaveBeenCalled()
   })
