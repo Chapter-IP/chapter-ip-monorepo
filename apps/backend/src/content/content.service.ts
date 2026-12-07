@@ -73,6 +73,11 @@ export class ContentService {
     }
   }
 
+  public async verifySubIsTokenOwner(sub: string, contentTokenId: string): Promise<[false, string] | [true, null]> {
+    const subEvmAddress = await this.commonEvmService.getUserEvmAddressBySub(sub)
+    return this.verifyIsOwner(subEvmAddress, contentTokenId)
+  }
+
   public async verifyIsOwnerById(sub: string, contentId: string): Promise<[false, string] | [true, null]> {
     try {
       const content = await this.contentService.findById(contentId)
@@ -85,8 +90,7 @@ export class ContentService {
       }
 
       if (content.tokenId) {
-        const subEvmAddress = await this.commonEvmService.getUserEvmAddressBySub(sub)
-        return this.verifyIsOwner(subEvmAddress, content.tokenId)
+        return this.verifySubIsTokenOwner(sub, content.tokenId)
       }
 
       return [false, 'Forbidden']

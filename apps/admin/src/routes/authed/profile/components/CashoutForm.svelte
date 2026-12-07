@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PrimaryButton from '$lib/components/PrimaryButton.svelte'
   import type { CreateCashoutInput } from '$lib/services/cashout'
 
   type CashoutPlatform = CreateCashoutInput['platform']
@@ -86,17 +87,6 @@
   </div>
 
   <div class="mt-6 flex justify-end">
-    <button
-      type="button"
-      disabled={!canSubmit}
-      onclick={onCashout}
-      class="inline-flex h-10 min-w-28 items-center justify-center rounded-sm bg-primary px-6 text-sm font-semibold text-white transition-colors hover:bg-[#5a28ef] disabled:cursor-not-allowed disabled:bg-[#dedad7] disabled:text-white/70"
-    >
-      {#if submitting}
-        <span class="loading loading-spinner loading-xs"></span>
-      {:else}
-        Initiate Cash Out
-      {/if}
-    </button>
+    <PrimaryButton loading={submitting} disabled={!canSubmit} onclick={onCashout}>Initiate Cash Out</PrimaryButton>
   </div>
 </div>

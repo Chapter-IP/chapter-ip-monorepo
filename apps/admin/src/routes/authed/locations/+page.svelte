@@ -66,14 +66,13 @@
     try {
       locationStore.setLoading(true)
       const trpcClient = uploadService.createTrpcClient()
-      const owner = publishAsStore.owner
       const { uploads, metadata, tags } = buildLocationPayload()
 
       startUploadingPhase(uploadSession.setProgress, uploads, false)
 
       const { contentId } = await uploadService.saveDraftContent({
         trpcClient,
-        ownerId: owner?.id,
+        ownerId: publishAsStore.owner?.id,
         uploads,
         metadata,
         tags,
@@ -133,15 +132,13 @@
         trpcClient,
       })
 
-      uploadSession.setProgress({ phase: 'minting', overallProgress: 1 })
-      const tokenId = await uploadService.mintContent({
-        oneTimePrice: Number($locationStore.licensing.licensePrices['single-use']),
-      })
-      await uploadService.publishMinted({
+      const tokenId = await uploadService.mintAndPublish({
+        prices: {
+          oneTimePrice: Number($locationStore.licensing.licensePrices['single-use']),
+        },
         trpcClient,
         contentId,
         metadata,
-        tokenId,
         tags,
         owner,
         onPhase: (phase) => uploadSession.setProgress({ phase, overallProgress: 1 }),

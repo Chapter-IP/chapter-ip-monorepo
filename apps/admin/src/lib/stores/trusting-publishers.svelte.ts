@@ -1,41 +1,32 @@
 import type { TRPCClient, AppRouter } from '@repo/trpc/client'
 import { fetchTrustingPublishers, type TTrustingPublisher } from '$lib/services/publisher'
 
-/** Publishers who added the current user to their trusted persons (i.e. the user may publish on their behalf). */
 class TrustingPublishersStore {
   items = $state<TTrustingPublisher[]>([])
-  loaded = $state(false)
-  private pending: Promise<void> | null = null
+  private pending: Promise<void> = Promise.resolve()
 
   load(trpcClient: TRPCClient<AppRouter>) {
-    this.pending = this.fetch(trpcClient)
+    this.pending = fetchTrustingPublishers(trpcClient)
+      .then((items) => {
+        this.items = items
+      })
+      .catch((error: unknown) => {
+        console.error('Failed to load trusting publishers', error)
+        this.items = []
+      })
     return this.pending
   }
 
-  /** Resolves once the initial load (started in the authed layout) has finished. */
   async ready() {
     await this.pending
   }
 
-  private async fetch(trpcClient: TRPCClient<AppRouter>) {
-    try {
-      this.items = await fetchTrustingPublishers(trpcClient)
-    } catch (error) {
-      console.error('Failed to load trusting publishers', error)
-      this.items = []
-    } finally {
-      this.loaded = true
-    }
+  findById(id: string | undefined) {
+    return id ? this.items.find((publisher) => publisher.id === id) : undefined
   }
 
-  findById(id: string | null | undefined) {
-    if (!id) return undefined
-    return this.items.find((p) => p.id === id)
-  }
-
-  findBySub(sub: string | null | undefined) {
-    if (!sub) return undefined
-    return this.items.find((p) => p.sub === sub)
+  findBySub(sub: string | undefined) {
+    return sub ? this.items.find((publisher) => publisher.sub === sub) : undefined
   }
 }
 

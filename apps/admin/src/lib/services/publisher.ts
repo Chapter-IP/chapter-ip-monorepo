@@ -1,13 +1,9 @@
 import { notify, ToastType } from '@repo/ui-components'
-import type { TRPCClient, AppRouter } from '@repo/trpc/client'
+import type { TRPCClient, AppRouter, RouterOutputs } from '@repo/trpc/client'
 
-export type TPublisherItem = Awaited<
-  ReturnType<TRPCClient<AppRouter>['publishers']['findPublishers']['query']>
->['items'][number]
-
-export type TTrustingPublisher = Awaited<
-  ReturnType<TRPCClient<AppRouter>['publishers']['getTrustingPublishers']['query']>
->[number]
+export type TPublisherItem = RouterOutputs['publishers']['findPublishers']['items'][number]
+export type TTrustingPublisher = RouterOutputs['publishers']['getTrustingPublishers'][number]
+export type TContentOwner = Pick<TTrustingPublisher, 'id' | 'title' | 'evmAddress'>
 
 export async function savePublisher(trpcClient: TRPCClient<AppRouter>, publisherName: string, avatarUrl: string) {
   try {
@@ -46,4 +42,19 @@ export async function searchPublishers(trpcClient: TRPCClient<AppRouter>, title:
     order: 'asc',
   })
   return items
+}
+
+export async function fetchPublisherTitles(trpcClient: TRPCClient<AppRouter>, subs: Iterable<string>) {
+  const uniqueSubs = [...new Set(subs)]
+  const entries = await Promise.all(
+    uniqueSubs.map(async (sub) => {
+      try {
+        const publisher = await trpcClient.publishers.getPublisher.query({ sub })
+        return [sub, publisher.title] as const
+      } catch {
+        return [sub, ''] as const
+      }
+    }),
+  )
+  return new Map<string, string>(entries)
 }

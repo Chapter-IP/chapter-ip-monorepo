@@ -2,6 +2,8 @@ import { onMount } from 'svelte'
 import { notify, ToastType } from '@repo/ui-components'
 import { useCursorPagination } from '$lib/hooks/useCursorPagination.svelte'
 import { TABLE_PAGE_SIZE } from '$lib/constants'
+import { formatPrice } from '$lib/helpers/format'
+import { getErrorMessage } from '$lib/helpers/error'
 import {
   cancelCashout,
   getCashoutBalance,
@@ -13,28 +15,33 @@ import {
 type CashoutItem = Awaited<ReturnType<typeof getMyCashouts>>['items'][number]
 type CashoutPlatform = CreateCashoutInput['platform']
 
-const formatUsd = (cents: number) =>
-  `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+const USERNAME_PATTERN = /^@\S+$/
+const USERNAME_MAX_LENGTH = 128
 
-/** Balance, cash out form state and cash out requests list for the profile page. */
-export function useCashout() {
-  let available = $state(0)
-  let pending = $state(0)
-  let loading = $state(true)
-  let submitting = $state(false)
-  let platform = $state<CashoutPlatform | ''>('')
-  let username = $state('')
-  let cancellingId = $state<string | null>(null)
+class CashoutState {
+  available = $state(0)
+  pending = $state(0)
+  loading = $state(true)
+  submitting = $state(false)
+  platform = $state<CashoutPlatform | ''>('')
+  username = $state('')
+  cancellingId = $state<string | null>(null)
 
-  const formattedAvailable = $derived(formatUsd(available))
-  const formattedPending = $derived(formatUsd(pending))
-  const trimmedUsername = $derived(username.trim())
-  const usernameValid = $derived(/^@\S+$/.test(trimmedUsername))
-  const canSubmit = $derived(
-    available > 0 && !submitting && !loading && platform !== '' && usernameValid && trimmedUsername.length <= 128,
+  readonly formattedAvailable = $derived(formatPrice(this.available))
+  readonly formattedPending = $derived(formatPrice(this.pending))
+  private readonly trimmedUsername = $derived(this.username.trim())
+  private readonly usernameValid = $derived(USERNAME_PATTERN.test(this.trimmedUsername))
+  readonly usernameError = $derived(this.trimmedUsername !== '' && !this.usernameValid)
+  readonly canSubmit = $derived(
+    this.available > 0 &&
+      !this.submitting &&
+      !this.loading &&
+      this.platform !== '' &&
+      this.usernameValid &&
+      this.trimmedUsername.length <= USERNAME_MAX_LENGTH,
   )
 
-  const pagination = useCursorPagination<CashoutItem>({
+  readonly pagination = useCursorPagination<CashoutItem>({
     fetchPage: (cursor) =>
       getMyCashouts({
         limit: String(TABLE_PAGE_SIZE),
@@ -48,115 +55,66 @@ export function useCashout() {
     },
   })
 
-  async function loadBalance() {
-    const bal = await getCashoutBalance()
-    available = bal.available
-    pending = bal.pending
+  constructor() {
+    onMount(async () => {
+      try {
+        await this.loadBalance()
+      } catch {
+        notify('Failed to load cash out balance', ToastType.FAIL)
+      } finally {
+        this.loading = false
+      }
+    })
   }
 
-  onMount(async () => {
-    try {
-      await loadBalance()
-    } catch {
-      notify('Failed to load cash out balance', ToastType.FAIL)
-    } finally {
-      loading = false
-    }
-  })
+  handleCashout = async () => {
+    if (!this.canSubmit || this.platform === '') return
 
-  async function refreshCashoutData() {
+    this.submitting = true
     try {
-      await loadBalance()
-      await pagination.reload()
+      await requestCashout({ amount: this.available, platform: this.platform, username: this.trimmedUsername })
+      notify('Cash out requested successfully', ToastType.SUCCESS)
+      this.platform = ''
+      this.username = ''
+      await this.refresh()
+    } catch (error) {
+      notify(getErrorMessage(error, 'Failed to request cash out'), ToastType.FAIL)
+    } finally {
+      this.submitting = false
+    }
+  }
+
+  handleCancel = async (id: string) => {
+    if (this.cancellingId) return
+
+    this.cancellingId = id
+    try {
+      await cancelCashout(id)
+      notify('Cash out cancelled', ToastType.SUCCESS)
+      await this.refresh()
+    } catch (error) {
+      notify(getErrorMessage(error, 'Failed to cancel cash out'), ToastType.FAIL)
+    } finally {
+      this.cancellingId = null
+    }
+  }
+
+  private async loadBalance() {
+    const balance = await getCashoutBalance()
+    this.available = balance.available
+    this.pending = balance.pending
+  }
+
+  private async refresh() {
+    try {
+      await this.loadBalance()
+      await this.pagination.reload()
     } catch {
       notify('Failed to refresh cash out data', ToastType.FAIL)
     }
   }
+}
 
-  async function handleCashout() {
-    if (!canSubmit || platform === '') return
-
-    submitting = true
-    try {
-      await requestCashout({
-        amount: available,
-        platform: platform as CashoutPlatform,
-        username: trimmedUsername,
-      })
-      notify('Cash out requested successfully', ToastType.SUCCESS)
-      platform = ''
-      username = ''
-    } catch (error) {
-      const message = error instanceof Error && error.message ? error.message : 'Failed to request cash out'
-      notify(message, ToastType.FAIL)
-      submitting = false
-      return
-    }
-
-    await refreshCashoutData()
-    submitting = false
-  }
-
-  async function handleCancel(id: string) {
-    if (cancellingId) return
-
-    cancellingId = id
-    try {
-      await cancelCashout(id)
-      notify('Cash out cancelled', ToastType.SUCCESS)
-    } catch (error) {
-      const message = error instanceof Error && error.message ? error.message : 'Failed to cancel cash out'
-      notify(message, ToastType.FAIL)
-      cancellingId = null
-      return
-    }
-
-    await refreshCashoutData()
-    cancellingId = null
-  }
-
-  return {
-    get available() {
-      return available
-    },
-    get pending() {
-      return pending
-    },
-    get loading() {
-      return loading
-    },
-    get submitting() {
-      return submitting
-    },
-    get platform() {
-      return platform
-    },
-    set platform(value: CashoutPlatform | '') {
-      platform = value
-    },
-    get username() {
-      return username
-    },
-    set username(value: string) {
-      username = value
-    },
-    get cancellingId() {
-      return cancellingId
-    },
-    get formattedAvailable() {
-      return formattedAvailable
-    },
-    get formattedPending() {
-      return formattedPending
-    },
-    get canSubmit() {
-      return canSubmit
-    },
-    get usernameError() {
-      return trimmedUsername !== '' && !usernameValid
-    },
-    pagination,
-    handleCashout,
-    handleCancel,
-  }
+export function useCashout() {
+  return new CashoutState()
 }

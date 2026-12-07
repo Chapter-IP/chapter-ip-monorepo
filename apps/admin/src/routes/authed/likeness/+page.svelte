@@ -83,14 +83,13 @@
     try {
       likenessStore.setLoading(true)
       const trpcClient = uploadService.createTrpcClient()
-      const owner = publishAsStore.owner
       const { uploads, metadata } = buildLikenessPayload()
 
       startUploadingPhase(uploadSession.setProgress, uploads)
 
       await uploadService.saveDraftContent({
         trpcClient,
-        ownerId: owner?.id,
+        ownerId: publishAsStore.owner?.id,
         uploads,
         metadata,
         onUploadProgress: uploadSession.setProgress,
@@ -124,20 +123,18 @@
         onUploadProgress: uploadSession.setProgress,
       })
 
-      uploadSession.setProgress({ phase: 'minting', overallProgress: 1 })
-      const tokenId = await uploadService.mintContent({
-        oneTimePrice: $likenessStore.licensing.licenseTypes['single-use']
-          ? Number($likenessStore.licensing.licensePrices['single-use'])
-          : 0,
-        lifetimePrice: $likenessStore.licensing.licenseTypes.perpetual
-          ? Number($likenessStore.licensing.licensePrices.perpetual)
-          : 0,
-      })
-      await uploadService.publishMinted({
+      const tokenId = await uploadService.mintAndPublish({
+        prices: {
+          oneTimePrice: $likenessStore.licensing.licenseTypes['single-use']
+            ? Number($likenessStore.licensing.licensePrices['single-use'])
+            : 0,
+          lifetimePrice: $likenessStore.licensing.licenseTypes.perpetual
+            ? Number($likenessStore.licensing.licensePrices.perpetual)
+            : 0,
+        },
         trpcClient,
         contentId,
         metadata,
-        tokenId,
         owner,
         onPhase: (phase) => uploadSession.setProgress({ phase, overallProgress: 1 }),
       })

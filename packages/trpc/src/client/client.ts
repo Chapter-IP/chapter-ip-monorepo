@@ -7,11 +7,13 @@ import {
   wsLink,
   type TRPCClient,
 } from '@trpc/client'
+import type { inferRouterOutputs } from '@trpc/server'
 import type { AppRouter } from '../server/server'
 import { contentQueryCacheLink } from './content-query-cache-link'
 
 export type { AppRouter }
 export type { TRPCClient }
+export type RouterOutputs = inferRouterOutputs<AppRouter>
 
 function wsUrlFromHttp(httpUrl: string): string {
   return httpUrl.replace(/^http/, 'ws')

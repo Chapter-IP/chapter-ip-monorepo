@@ -58,14 +58,13 @@
     try {
       workStore.setLoading(true)
       const trpcClient = uploadService.createTrpcClient()
-      const owner = publishAsStore.owner
       const { uploads, sampleSource, metadata, tags } = buildWorkPayload()
 
       startUploadingPhase(uploadSession.setProgress, uploads)
 
       const { contentId } = await uploadService.saveDraftContent({
         trpcClient,
-        ownerId: owner?.id,
+        ownerId: publishAsStore.owner?.id,
         uploads,
         metadata,
         tags,
@@ -123,13 +122,11 @@
       metadata.preview_files_name = sampleNames
       await uploadService.updateContentMetadata({ trpcClient, contentId, metadata, tags })
 
-      uploadSession.setProgress({ phase: 'minting', overallProgress: 1 })
-      const tokenId = await uploadService.mintContent(getLicensePrices($workStore.licensing))
-      await uploadService.publishMinted({
+      const tokenId = await uploadService.mintAndPublish({
+        prices: getLicensePrices($workStore.licensing),
         trpcClient,
         contentId,
         metadata,
-        tokenId,
         tags,
         owner,
         onPhase: (phase) => uploadSession.setProgress({ phase, overallProgress: 1 }),

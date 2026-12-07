@@ -14,7 +14,7 @@ vi.mock('@repo/fe-services', () => ({
 vi.mock('@repo/fe-evm-provider', () => ({
   initProvider: mocks.initProvider,
   getSigner: mocks.getSigner,
-  ethers: {},
+  ethers: { getAddress: (address: string) => address },
 }))
 
 vi.mock('$lib', () => ({
@@ -39,6 +39,10 @@ const createProvider = () => ({
 })
 
 const createContentContract = () => ({
+  ownerOf: vi.fn(),
+  transferFrom: {
+    populateTransaction: vi.fn().mockResolvedValue({ data: '0xtransfer' }),
+  },
   getLicensePriceFiat: vi.fn(),
   getLicensePriceToken: vi.fn(),
   setLicensePriceFiat: {
@@ -94,7 +98,6 @@ describe('BlockchainService.updateContentPrices', () => {
       [2]: { fiat: 500, token: 5_000_000 },
       [0]: { fiat: 1000, token: 10_000_000 },
     })
-
     const service = new BlockchainService('access-token')
 
     await service.updateContentPrices('token-id', { oneTimePrice: 5, lifetimePrice: 10 })
@@ -109,7 +112,6 @@ describe('BlockchainService.updateContentPrices', () => {
       [2]: { fiat: 500, token: 5_000_000 },
       [0]: { fiat: 0, token: 0 },
     })
-
     const service = new BlockchainService('access-token')
 
     await service.updateContentPrices('token-id', { oneTimePrice: 5, lifetimePrice: 10 })
@@ -125,7 +127,6 @@ describe('BlockchainService.updateContentPrices', () => {
     const contract = mocks.getContract()
     contract.getLicensePriceFiat.mockRejectedValue(new Error('read failed'))
     contract.getLicensePriceToken.mockRejectedValue(new Error('read failed'))
-
     const service = new BlockchainService('access-token')
 
     await service.updateContentPrices('token-id', { oneTimePrice: 5 })
@@ -142,7 +143,9 @@ describe('BlockchainService.updateContentPrices', () => {
 
     const service = new BlockchainService('access-token')
 
-    await expect(service.updateContentPrices('token-id', { oneTimePrice: 5 })).rejects.toThrow('Transaction failed')
+    const act = () => service.updateContentPrices('token-id', { oneTimePrice: 5 })
+
+    await expect(act()).rejects.toThrow('Transaction failed')
   })
 
   it('throws when the provider is missing', async () => {
@@ -151,23 +154,62 @@ describe('BlockchainService.updateContentPrices', () => {
 
     const service = new BlockchainService('access-token')
 
-    await expect(service.updateContentPrices('token-id', { oneTimePrice: 5 })).rejects.toThrow(
-      'Provider is not initialized',
-    )
+    const act = () => service.updateContentPrices('token-id', { oneTimePrice: 5 })
+
+    await expect(act()).rejects.toThrow('Provider is not initialized')
   })
 
   it('rejects when forwarding a transaction times out', async () => {
     vi.useFakeTimers()
     mockOnChainPrices({ [2]: { fiat: 0, token: 0 } })
     mocks.forwardTransaction.mockReturnValue(new Promise(() => {}))
-
     const service = new BlockchainService('access-token')
 
-    const promise = service.updateContentPrices('token-id', { oneTimePrice: 5 })
-    const assertion = expect(promise).rejects.toThrow('Forward transaction timed out')
-
+    const result = service.updateContentPrices('token-id', { oneTimePrice: 5 }).catch((error: unknown) => error)
     await vi.advanceTimersByTimeAsync(90_000)
 
-    await assertion
+    await expect(result).resolves.toEqual(new Error('Forward transaction timed out'))
+  })
+})
+
+describe('BlockchainService token ownership', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.initProvider.mockResolvedValue({})
+    mocks.getContract.mockReturnValue(createContentContract())
+    mocks.forwardTransaction.mockResolvedValue('0x-hash')
+  })
+
+  it('transfers the token from the current user to the recipient and waits for the receipt', async () => {
+    const provider = createProvider()
+    mocks.getSigner.mockResolvedValue({ provider, getAddress: vi.fn().mockResolvedValue('0xMe') })
+    const service = new BlockchainService('access-token')
+
+    await service.transferToken('token-id', '0xOwner')
+
+    expect(mocks.getContract().transferFrom.populateTransaction).toHaveBeenCalledWith('0xMe', '0xOwner', 'token-id')
+    expect(mocks.forwardTransaction).toHaveBeenCalledWith({ data: '0xtransfer' }, expect.any(Object))
+    expect(provider.waitForTransaction).toHaveBeenCalledWith('0x-hash', 1, 90_000)
+  })
+
+  it('rejects when the transfer receipt status is zero', async () => {
+    const provider = { waitForTransaction: vi.fn().mockResolvedValue({ status: 0 }) }
+    mocks.getSigner.mockResolvedValue({ provider, getAddress: vi.fn().mockResolvedValue('0xMe') })
+    const service = new BlockchainService('access-token')
+
+    const act = () => service.transferToken('token-id', '0xOwner')
+
+    await expect(act()).rejects.toThrow('Transaction failed')
+  })
+
+  it('reads the token owner from the content contract', async () => {
+    mocks.getSigner.mockResolvedValue({ provider: createProvider() })
+    mocks.getContract().ownerOf.mockResolvedValue('0xOwner')
+    const service = new BlockchainService('access-token')
+
+    const owner = await service.getTokenOwner('token-id')
+
+    expect(owner).toBe('0xOwner')
+    expect(mocks.getContract().ownerOf).toHaveBeenCalledWith('token-id')
   })
 })

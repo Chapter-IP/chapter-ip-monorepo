@@ -201,21 +201,14 @@
     uploadSession: UploadSession,
     { contentId, metadata, trpcClient }: Awaited<ReturnType<typeof saveCurrentContent>>,
   ) => {
-    const owner = await getOnBehalfOwner(data.sub)
-
-    uploadSession.setProgress({ phase: 'minting', overallProgress: 1 })
-    const tokenId = await uploadService.mintContent(getLicensePrices())
-
-    await uploadService.publishMinted({
+    return await uploadService.mintAndPublish({
+      prices: getLicensePrices(),
       contentId,
       metadata,
-      tokenId,
       trpcClient,
-      owner,
+      owner: await getOnBehalfOwner(data.sub),
       onPhase: (phase) => uploadSession.setProgress({ phase, overallProgress: 1 }),
     })
-
-    return tokenId
   }
 
   const saveTokenMetadata = async (
@@ -258,7 +251,6 @@
         const savedContent = await saveCurrentContent(uploadSession)
         const tokenId = data.tokenId ?? (await activateContent(uploadSession, savedContent))
 
-        // On-chain prices can only be changed by the token owner.
         if (data.tokenId && isOwnedByCurrentUser(data.sub)) {
           uploadSession.setProgress({ phase: 'updating-prices', overallProgress: 1 })
           await uploadService.updateContentPrices({ tokenId, prices: getLicensePrices() })

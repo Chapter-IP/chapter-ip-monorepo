@@ -10,19 +10,19 @@
     searchPublishers,
     type TPublisherItem,
   } from '$lib/services/publisher'
+  import PrimaryButton from '$lib/components/PrimaryButton.svelte'
+  import { getErrorMessage } from '$lib/helpers/error'
   import ProfileCard from './ProfileCard.svelte'
-
-  type TPerson = Pick<TPublisherItem, 'id' | 'sub' | 'title' | 'avatarUrl'>
 
   let { trpcClient }: { trpcClient: TRPCClient<AppRouter> } = $props()
 
-  let selected = $state<TPerson[]>([])
+  let selected = $state<TPublisherItem[]>([])
   let savedIds = $state<string[]>([])
   let loading = $state(true)
   let saving = $state(false)
 
   let query = $state('')
-  let results = $state<TPerson[]>([])
+  let results = $state<TPublisherItem[]>([])
   let searching = $state(false)
   let dropdownOpen = $state(false)
   let highlighted = $state(0)
@@ -73,7 +73,7 @@
     }, 300)
   }
 
-  function add(person: TPerson) {
+  function add(person: TPublisherItem) {
     selected = [...selected, person]
     query = ''
     results = []
@@ -108,8 +108,7 @@
       savedIds = [...selectedIds]
       notify('Trusted persons saved', ToastType.SUCCESS)
     } catch (error) {
-      const message = error instanceof Error && error.message ? error.message : 'Failed to save trusted persons'
-      notify(message, ToastType.FAIL)
+      notify(getErrorMessage(error, 'Failed to save trusted persons'), ToastType.FAIL)
     } finally {
       saving = false
     }
@@ -200,18 +199,7 @@
     </div>
 
     <div class="mt-5 flex justify-end">
-      <button
-        type="button"
-        onclick={handleSave}
-        disabled={!hasChanges || saving || loading}
-        class="inline-flex h-10 min-w-28 items-center justify-center rounded-sm bg-primary px-6 text-sm font-semibold text-white transition-colors hover:bg-[#5a28ef] disabled:cursor-not-allowed disabled:bg-[#dedad7] disabled:text-white/70"
-      >
-        {#if saving}
-          <span class="loading loading-spinner loading-xs"></span>
-        {:else}
-          Save
-        {/if}
-      </button>
+      <PrimaryButton loading={saving} disabled={!hasChanges || loading} onclick={handleSave}>Save</PrimaryButton>
     </div>
   {/if}
 </ProfileCard>

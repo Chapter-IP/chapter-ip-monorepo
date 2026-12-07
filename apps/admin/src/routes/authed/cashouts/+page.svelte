@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getErrorMessage } from '$lib/helpers/error'
   import TablePagination from '$lib/components/TablePagination.svelte'
   import { TABLE_PAGE_SIZE } from '$lib/constants'
   import { notify, ToastType } from '@repo/ui-components'
@@ -64,7 +65,7 @@
           await pagination.reload()
           notify('Payment accepted', ToastType.SUCCESS)
         } catch (error) {
-          const message = error instanceof Error && error.message ? error.message : 'Failed to accept payment'
+          const message = getErrorMessage(error, 'Failed to accept payment')
           notify(message, ToastType.FAIL)
         }
       },
@@ -90,7 +91,7 @@
           await pagination.reload()
           notify('Payment rejected', ToastType.SUCCESS)
         } catch (error) {
-          const message = error instanceof Error && error.message ? error.message : 'Failed to reject payment'
+          const message = getErrorMessage(error, 'Failed to reject payment')
           notify(message, ToastType.FAIL)
         }
       },

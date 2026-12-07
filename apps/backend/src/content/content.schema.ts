@@ -15,7 +15,6 @@ export const ContentSchemaDefinition = z.object({
   metadata: withMongoose(z.custom<Record<string, unknown>>().default({}), { type: 'Mixed' }),
   tags: withMongoose(z.array(z.string()).default([]), { required: false }),
   status: z.enum(ContentStatus).default(ContentStatus.ACTIVE),
-  // sub of the trusted person who published this content on behalf of `sub`
   createdBySub: z.string().optional(),
 })
 

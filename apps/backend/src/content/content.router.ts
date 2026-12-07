@@ -172,8 +172,7 @@ export class ContentRouter {
     }
 
     if (input.tokenId) {
-      const subEvmAddress = await this.commonEvmService.getUserEvmAddressBySub(sub)
-      const [isOwner, message] = await this.commonContentService.verifyIsOwner(subEvmAddress, input.tokenId)
+      const [isOwner, message] = await this.commonContentService.verifySubIsTokenOwner(sub, input.tokenId)
       if (!isOwner) {
         throw new TRPCError({ message: message ?? 'Forbidden', code: 'FORBIDDEN' })
       }
@@ -220,16 +219,13 @@ export class ContentRouter {
     const existing = await this.contentService.findById(input.contentId)
     const tokenId = existing?.tokenId ?? input.tokenId
 
-    // Content published on behalf of another publisher can only go live once its token
-    // has actually been transferred to that publisher.
     if (
       existing?.createdBySub &&
       tokenId &&
       input.status === ContentStatus.ACTIVE &&
       existing.status !== ContentStatus.ACTIVE
     ) {
-      const ownerEvmAddress = await this.commonEvmService.getUserEvmAddressBySub(existing.sub)
-      const [isTokenOwner] = await this.commonContentService.verifyIsOwner(ownerEvmAddress, tokenId)
+      const [isTokenOwner] = await this.commonContentService.verifySubIsTokenOwner(existing.sub, tokenId)
       if (!isTokenOwner) {
         throw new TRPCError({
           message: 'Token has not been transferred to the content owner yet',

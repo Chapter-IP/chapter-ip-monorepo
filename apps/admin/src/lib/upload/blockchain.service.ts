@@ -43,15 +43,9 @@ export default class BlockchainService {
     }
 
     const populatedTxs = await this.createSetPricesTransactions(tokenId, changedTargets)
-    const provider = await this.getProvider()
 
     for (const tx of populatedTxs) {
-      const hash = await this.forwardWithTimeout(tx)
-      const receipt = await provider.waitForTransaction(hash, 1, TX_TIMEOUT)
-
-      if (!receipt || receipt.status === 0) {
-        throw new Error('Transaction failed')
-      }
+      await this.forwardAndConfirm(tx)
     }
   }
 
@@ -65,20 +59,16 @@ export default class BlockchainService {
     return String(tokenId)
   }
 
-  /** Transfers a content token owned by the current user to another wallet and waits for confirmation. */
   async transferToken(tokenId: string, to: string): Promise<void> {
-    const recipient = ethers.getAddress(to)
     const userAddress = await this.getUserAddress()
     const contentContract = await this.getContentContract()
-    const transferTx = await contentContract.transferFrom.populateTransaction(userAddress, recipient, tokenId)
+    const transferTx = await contentContract.transferFrom.populateTransaction(
+      userAddress,
+      ethers.getAddress(to),
+      tokenId,
+    )
 
-    const txHash = await this.forwardWithTimeout(transferTx)
-    const provider = await this.getProvider()
-    const receipt = await provider.waitForTransaction(txHash, 1, TX_TIMEOUT)
-
-    if (!receipt || receipt.status === 0) {
-      throw new Error('Token transfer failed')
-    }
+    await this.forwardAndConfirm(transferTx)
   }
 
   async getTokenOwner(tokenId: string): Promise<string> {
@@ -86,8 +76,9 @@ export default class BlockchainService {
     return (await contentContract.ownerOf(tokenId)) as string
   }
 
-  async getCurrentUserAddress(): Promise<string> {
-    return await this.getUserAddress()
+  async getUserAddress(): Promise<string> {
+    const signer = await getSigner()
+    return await signer.getAddress()
   }
 
   private async getContentContract() {
@@ -191,9 +182,14 @@ export default class BlockchainService {
       .find((event: ethers.LogDescription | null) => event?.name === 'Transfer')
   }
 
-  private async getUserAddress() {
-    const signer = await getSigner()
-    return await signer.getAddress()
+  private async forwardAndConfirm(tx: ethers.ContractTransaction): Promise<void> {
+    const provider = await this.getProvider()
+    const hash = await this.forwardWithTimeout(tx)
+    const receipt = await provider.waitForTransaction(hash, 1, TX_TIMEOUT)
+
+    if (!receipt || receipt.status === 0) {
+      throw new Error('Transaction failed')
+    }
   }
 
   private async forwardWithTimeout(tx: ethers.ContractTransaction): Promise<string> {

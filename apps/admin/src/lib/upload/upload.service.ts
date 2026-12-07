@@ -5,6 +5,7 @@ import BlockchainService from './blockchain.service'
 import uploadFileToBucket from './file-upload.service'
 import { createImagePreview, isPreviewImage } from './image-preview.service'
 import { STATUS, type StatusValue } from '../../routes/authed/likeness/constants/constants'
+import type { TContentOwner } from '$lib/services/publisher'
 
 import { r2BaseConfig } from '@repo/fe-services'
 
@@ -20,13 +21,6 @@ export type UploadPhase =
   | 'finalizing'
   | 'saving-metadata'
   | 'updating-prices'
-
-/** Publisher on whose behalf content is published (the token is transferred to them after mint). */
-export type ContentOwner = {
-  id: string
-  title: string
-  evmAddress?: string
-}
 
 export type UploadProgressEvent = {
   fileIndex?: number
@@ -310,7 +304,6 @@ export default class UploadService {
     withWatermark?: boolean
     publishOriginal?: boolean
     onUploadProgress?: OnUploadProgress
-    /** Publisher id to publish on behalf of (the current user must be one of their trusted persons). */
     ownerId?: string
   }): Promise<{ contentId: string; keys: string[] }> {
     const { contentId } = await this.registerDraftContent({ metadata, tags, ownerId, trpcClient })
@@ -347,7 +340,7 @@ export default class UploadService {
   }: {
     contentId: string
     tokenId: string
-    metadata: Record<string, unknown>
+    metadata?: Record<string, unknown>
     tags?: string[]
     trpcClient: TRPCClient<AppRouter>
   }): Promise<void> {
@@ -361,28 +354,26 @@ export default class UploadService {
     })
   }
 
-  /**
-   * Completes publishing after mint. When publishing on behalf of another publisher, the token id is stored first
-   * (content stays DRAFT), then the token is transferred to the owner's wallet, and only then the content is activated.
-   * If the transfer fails, the draft keeps the token id so the transfer can be retried from the edit page.
-   */
-  async publishMinted({
+  async mintAndPublish({
+    prices,
     contentId,
-    tokenId,
     metadata,
     tags,
     owner,
     trpcClient,
     onPhase,
   }: {
+    prices: ContentPrices
     contentId: string
-    tokenId: string
     metadata: Record<string, unknown>
     tags?: string[]
-    owner?: ContentOwner | null
+    owner?: TContentOwner | null
     trpcClient: TRPCClient<AppRouter>
     onPhase?: (phase: UploadPhase) => void
-  }): Promise<void> {
+  }): Promise<string> {
+    onPhase?.('minting')
+    const tokenId = await this.mintContent(prices)
+
     if (owner) {
       await this.updateContentMetadata({ contentId, tokenId, trpcClient })
       onPhase?.('transferring')
@@ -391,25 +382,25 @@ export default class UploadService {
 
     onPhase?.('finalizing')
     await this.finalizeContent({ contentId, metadata, tokenId, tags, trpcClient })
+    return tokenId
   }
 
-  /** Transfers the token to the owner unless it is already theirs (safe to call again after a failed attempt). */
-  async transferToOwner({ tokenId, owner }: { tokenId: string; owner: ContentOwner }): Promise<void> {
+  async transferToOwner({ tokenId, owner }: { tokenId: string; owner: TContentOwner }): Promise<void> {
     if (!owner.evmAddress) {
       throw new Error(`${owner.title || 'The publisher'} has no wallet address yet`)
     }
-    const currentOwner = await this.blockchainService.getTokenOwner(tokenId)
-    if (currentOwner.toLowerCase() === owner.evmAddress.toLowerCase()) return
+    if (await this.isTokenHeldBy(tokenId, owner.evmAddress)) return
 
     await this.blockchainService.transferToken(tokenId, owner.evmAddress)
   }
 
   async isTokenHeldByCurrentUser(tokenId: string): Promise<boolean> {
-    const [currentOwner, me] = await Promise.all([
-      this.blockchainService.getTokenOwner(tokenId),
-      this.blockchainService.getCurrentUserAddress(),
-    ])
-    return currentOwner.toLowerCase() === me.toLowerCase()
+    return this.isTokenHeldBy(tokenId, await this.blockchainService.getUserAddress())
+  }
+
+  private async isTokenHeldBy(tokenId: string, address: string): Promise<boolean> {
+    const tokenOwner = await this.blockchainService.getTokenOwner(tokenId)
+    return tokenOwner.toLowerCase() === address.toLowerCase()
   }
 
   async updateContentMetadata({

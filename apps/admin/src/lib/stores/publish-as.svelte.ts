@@ -1,14 +1,11 @@
-import type { ContentOwner } from '$lib/upload/upload.service'
+import type { TContentOwner } from '$lib/services/publisher'
 import { trustingPublishersStore } from './trusting-publishers.svelte'
 
-/** "Publish as" choice of the content creation wizards. `ownerId === ''` means the current user. */
 class PublishAsStore {
   ownerId = $state('')
 
-  get owner(): ContentOwner | null {
-    const publisher = trustingPublishersStore.findById(this.ownerId)
-    if (!publisher) return null
-    return { id: publisher.id, title: publisher.title, evmAddress: publisher.evmAddress }
+  get owner(): TContentOwner | null {
+    return trustingPublishersStore.findById(this.ownerId) ?? null
   }
 
   reset() {

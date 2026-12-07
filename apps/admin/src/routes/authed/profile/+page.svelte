@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PrimaryButton from '$lib/components/PrimaryButton.svelte'
   import { publisherStore } from '$lib/stores/publisher.svelte'
   import { trustingPublishersStore } from '$lib/stores/trusting-publishers.svelte'
   import EditPublisher from './components/EditPublisher.svelte'
@@ -79,7 +80,6 @@
   </header>
 
   <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
-    <!-- Account -->
     <aside class="lg:sticky lg:top-6">
       <ProfileCard>
         <div class="flex flex-col items-center text-center">
@@ -147,23 +147,17 @@
 
           <p class="text-xs text-[#ef476f]">* required field</p>
 
-          <button
-            class="inline-flex h-10 w-full items-center justify-center rounded-sm bg-primary px-6 text-sm font-semibold text-white transition-colors hover:bg-[#5a28ef] disabled:cursor-not-allowed disabled:bg-[#dedad7] disabled:text-white/70"
+          <PrimaryButton
+            loading={profileSave.loading}
+            disabled={!profileSave.hasChanges}
             onclick={profileSave.handleSaveAll}
-            disabled={!profileSave.hasChanges || profileSave.loading}
+            class="w-full">Save profile</PrimaryButton
           >
-            {#if profileSave.loading}
-              <span class="loading loading-spinner loading-xs"></span>
-            {:else}
-              Save profile
-            {/if}
-          </button>
         </div>
       </ProfileCard>
     </aside>
 
     <div class="flex min-w-0 flex-col gap-6">
-      <!-- Earnings -->
       <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <ProfileCard title="Cash out" class="h-full">
           <CashoutForm
@@ -186,7 +180,6 @@
         </ProfileCard>
       </div>
 
-      <!-- Collaboration -->
       <div
         class="grid grid-cols-1 gap-6 {trustingPublishersStore.items.length
           ? 'xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]'
@@ -196,7 +189,6 @@
         <TrustingPublishersList />
       </div>
 
-      <!-- Cash out history -->
       <ProfileCard title="Cash out requests">
         <CashoutRequestsList
           items={cashout.pagination.items}

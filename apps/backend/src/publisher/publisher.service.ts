@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
-import { Model } from 'mongoose'
+import { Model, type QueryFilter } from 'mongoose'
 
 import { CommonModelService } from '../common/model/model.service.js'
 import type { TBuiltPaginationOptions } from '../common/model/model.dto.js'
@@ -37,12 +37,15 @@ export class PublisherService extends CommonModelService<Publisher> {
 
   async findBySubs(subs: string[]) {
     if (!subs.length) return []
-    const docs = await this.publisherModel.find({ sub: { $in: subs } }).sort({ title: 1 })
-    return docs.map((doc) => doc.toJSON())
+    return this.findSortedByTitle({ sub: { $in: subs } })
   }
 
   async findTrustingPublishers(actorSub: string) {
-    const docs = await this.publisherModel.find({ trustedPersonIds: actorSub }).sort({ title: 1 })
+    return this.findSortedByTitle({ trustedPersonIds: actorSub })
+  }
+
+  private async findSortedByTitle(filter: QueryFilter<Publisher>) {
+    const docs = await this.publisherModel.find(filter).sort({ title: 1 })
     return docs.map((doc) => doc.toJSON())
   }
 
