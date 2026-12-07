@@ -9,7 +9,7 @@
   import ConfirmLocationStep from '../components/ConfirmLocationStep.svelte'
 
   import { authStore } from '$lib'
-  import UploadService, { type NamedUpload } from '$lib/upload/upload.service'
+  import UploadService, { type NamedUpload, type UploadPhase } from '$lib/upload/upload.service'
   import { createUploadSessionController, startUploadingPhase, type UploadSession } from '$lib/upload/upload-session'
   import BlockchainService from '$lib/upload/blockchain.service'
   import UploadProgressModal from '$lib/components/UploadProgressModal.svelte'
@@ -228,15 +228,19 @@
     uploadSession: UploadSession,
     { contentId, metadata, trpcClient, tags }: Awaited<ReturnType<typeof saveCurrentContent>>,
   ) => {
-    return await uploadService.mintAndPublish({
-      prices: getLicensePrices(),
+    const publishing = {
       contentId,
       metadata,
       trpcClient,
       tags,
       owner: await getOnBehalfOwner(data.sub),
-      onPhase: (phase) => uploadSession.setProgress({ phase, overallProgress: 1 }),
-    })
+      onPhase: (phase: UploadPhase) => uploadSession.setProgress({ phase, overallProgress: 1 }),
+    }
+    if (!data.tokenId) {
+      return await uploadService.mintAndPublish({ ...publishing, prices: getLicensePrices() })
+    }
+    await uploadService.publishMinted({ ...publishing, tokenId: data.tokenId })
+    return data.tokenId
   }
 
   const saveTokenMetadata = async (
@@ -277,7 +281,10 @@
     await withLocationLoading(
       async (uploadSession) => {
         const savedContent = await saveCurrentContent(uploadSession)
-        const tokenId = data.tokenId ?? (await activateContent(uploadSession, savedContent))
+        const tokenId =
+          data.tokenId && data.status !== STATUS.DRAFT
+            ? data.tokenId
+            : await activateContent(uploadSession, savedContent)
 
         if (data.tokenId && isOwnedByCurrentUser(data.sub)) {
           uploadSession.setProgress({ phase: 'updating-prices', overallProgress: 1 })

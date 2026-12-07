@@ -46,10 +46,10 @@
     try {
       const owner = await getOnBehalfOwner(content.sub)
       if (!owner) return
-      await uploadService.transferToOwner({ tokenId: content.tokenId, owner })
-      await uploadService.finalizeContent({
+      await uploadService.publishMinted({
         contentId: content.id,
         tokenId: content.tokenId,
+        owner,
         trpcClient: getTrpcClient(),
       })
       notify(`Published for ${owner.title}`, ToastType.SUCCESS)

@@ -376,13 +376,36 @@ export default class UploadService {
 
     if (owner) {
       await this.updateContentMetadata({ contentId, tokenId, trpcClient })
+    }
+
+    await this.publishMinted({ contentId, tokenId, metadata, tags, owner, trpcClient, onPhase })
+    return tokenId
+  }
+
+  async publishMinted({
+    contentId,
+    tokenId,
+    metadata,
+    tags,
+    owner,
+    trpcClient,
+    onPhase,
+  }: {
+    contentId: string
+    tokenId: string
+    metadata?: Record<string, unknown>
+    tags?: string[]
+    owner?: TContentOwner | null
+    trpcClient: TRPCClient<AppRouter>
+    onPhase?: (phase: UploadPhase) => void
+  }): Promise<void> {
+    if (owner) {
       onPhase?.('transferring')
       await this.transferToOwner({ tokenId, owner })
     }
 
     onPhase?.('finalizing')
     await this.finalizeContent({ contentId, metadata, tokenId, tags, trpcClient })
-    return tokenId
   }
 
   async transferToOwner({ tokenId, owner }: { tokenId: string; owner: TContentOwner }): Promise<void> {

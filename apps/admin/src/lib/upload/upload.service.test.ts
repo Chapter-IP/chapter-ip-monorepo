@@ -695,6 +695,71 @@ describe('UploadService', () => {
     })
   })
 
+  describe('publishMinted', () => {
+    const owner = { id: 'owner-id', title: 'Owner', evmAddress: '0xOwner' }
+
+    it('transfers a token still held by the creator, then activates the content', async () => {
+      const { client } = createTrpcClient()
+      const blockchainService = {
+        getTokenOwner: vi.fn().mockResolvedValue('0xMe'),
+        transferToken: vi.fn().mockResolvedValue(undefined),
+      }
+      const service = createService(blockchainService)
+      const onPhase = vi.fn()
+
+      await service.publishMinted({
+        contentId: 'content-id',
+        tokenId: 'token-id',
+        owner,
+        trpcClient: client as never,
+        onPhase,
+      })
+
+      expect(blockchainService.transferToken).toHaveBeenCalledWith('token-id', '0xOwner')
+      expect(client.contents.updateContentMetadata.mutate).toHaveBeenCalledExactlyOnceWith({
+        contentId: 'content-id',
+        tokenId: 'token-id',
+        status: STATUS.ACTIVE,
+      })
+      expect(onPhase.mock.calls.map(([phase]) => phase)).toEqual(['transferring', 'finalizing'])
+    })
+
+    it('only activates when the owner already holds the token', async () => {
+      const { client } = createTrpcClient()
+      const blockchainService = {
+        getTokenOwner: vi.fn().mockResolvedValue('0xowner'),
+        transferToken: vi.fn(),
+      }
+      const service = createService(blockchainService)
+
+      await service.publishMinted({ contentId: 'content-id', tokenId: 'token-id', owner, trpcClient: client as never })
+
+      expect(blockchainService.transferToken).not.toHaveBeenCalled()
+      expect(client.contents.updateContentMetadata.mutate).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ tokenId: 'token-id', status: STATUS.ACTIVE }),
+      )
+    })
+
+    it('activates the owner’s own draft without touching the chain', async () => {
+      const { client } = createTrpcClient()
+      const blockchainService = { getTokenOwner: vi.fn(), transferToken: vi.fn() }
+      const service = createService(blockchainService)
+      const onPhase = vi.fn()
+
+      await service.publishMinted({
+        contentId: 'content-id',
+        tokenId: 'token-id',
+        owner: null,
+        trpcClient: client as never,
+        onPhase,
+      })
+
+      expect(blockchainService.getTokenOwner).not.toHaveBeenCalled()
+      expect(client.contents.updateContentMetadata.mutate).toHaveBeenCalledOnce()
+      expect(onPhase.mock.calls.map(([phase]) => phase)).toEqual(['finalizing'])
+    })
+  })
+
   describe('transferToOwner', () => {
     it('skips the transfer when the owner already holds the token', async () => {
       const blockchainService = {

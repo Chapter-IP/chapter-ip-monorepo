@@ -9,7 +9,7 @@
   import ConfirmWorkStep from '../components/ConfirmWorkStep.svelte'
 
   import { getWorkSampleSource, syncWorkSample, type ExistingSampleFile } from '../service/work-previews'
-  import type { NamedUpload } from '$lib/upload/upload.service'
+  import type { NamedUpload, UploadPhase } from '$lib/upload/upload.service'
   import { startUploadingPhase, type UploadSession } from '$lib/upload/upload-session'
   import UploadProgressModal from '$lib/components/UploadProgressModal.svelte'
   import { notify, ToastType } from '@repo/ui-components'
@@ -189,15 +189,19 @@
     uploadSession: UploadSession,
     { contentId, metadata, trpcClient, tags }: Awaited<ReturnType<typeof saveCurrentContent>>,
   ) => {
-    return await uploadService.mintAndPublish({
-      prices: getLicensePrices($workStore.licensing),
+    const publishing = {
       contentId,
       metadata,
       trpcClient,
       tags,
       owner: await getOnBehalfOwner(data.sub),
-      onPhase: (phase) => uploadSession.setProgress({ phase, overallProgress: 1 }),
-    })
+      onPhase: (phase: UploadPhase) => uploadSession.setProgress({ phase, overallProgress: 1 }),
+    }
+    if (!data.tokenId) {
+      return await uploadService.mintAndPublish({ ...publishing, prices: getLicensePrices($workStore.licensing) })
+    }
+    await uploadService.publishMinted({ ...publishing, tokenId: data.tokenId })
+    return data.tokenId
   }
 
   const saveTokenMetadata = async (
@@ -220,7 +224,10 @@
     await withWorkLoading(
       async (uploadSession) => {
         const savedContent = await saveCurrentContent(uploadSession)
-        const tokenId = data.tokenId ?? (await activateContent(uploadSession, savedContent))
+        const tokenId =
+          data.tokenId && data.status !== STATUS.DRAFT
+            ? data.tokenId
+            : await activateContent(uploadSession, savedContent)
 
         if (data.tokenId && isOwnedByCurrentUser(data.sub)) {
           uploadSession.setProgress({ phase: 'updating-prices', overallProgress: 1 })
