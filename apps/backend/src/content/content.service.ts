@@ -1,4 +1,14 @@
-import { Injectable } from '@nestjs/common'
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common'
+import { extension } from 'mime-types'
+import { Types } from 'mongoose'
+import { NOTIFICATION_TYPE } from '@repo/notifications'
 import { ConfigService } from '@nestjs/config'
 import { Contract } from 'ethers'
 import contentNftContract from '@credenza3/contracts/artifacts/ContentNftContract.json' with { type: 'json' }
@@ -9,7 +19,17 @@ import { PublisherService } from '../publisher/publisher.service.js'
 import { ContentModelService } from './content-model.service.js'
 import { FileService } from './file/file.service.js'
 import { EvmEventService } from '../evm-listener/evm-event.service.js'
-import type { TGetContentStatisticOutput } from './content.dto.js'
+import { CommonNotificationService } from '../common/notification/notification.service.js'
+import {
+  type TCreateContentFileUploadUrlInput,
+  type TGetContentStatisticOutput,
+  type TPresignedPutOutput,
+  type TRegisterContentFileInput,
+  type TUpdateContentMetadataInput,
+} from './content.dto.js'
+import { ContentStatus, type Content } from './content.schema.js'
+import type { ContentFile } from './file/file.schema.js'
+import type { TPublisherCreateContent, TPublisherListContent } from './content-registration.dto.js'
 
 const CONTENT_NFT_VOUCHER_EIP712_TYPE: Record<string, Array<{ name: string; type: string }>> = {
   ContentNFTVoucher: [
@@ -19,6 +39,10 @@ const CONTENT_NFT_VOUCHER_EIP712_TYPE: Record<string, Array<{ name: string; type
     { name: 'licenseInfo', type: 'string' },
     { name: 'uri', type: 'string' },
   ],
+}
+
+function isDuplicateKey(error: unknown) {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 11000
 }
 
 @Injectable()
@@ -35,6 +59,7 @@ export class ContentService {
     private readonly fileService: FileService,
     private readonly evmEventService: EvmEventService,
     private readonly publisherService: PublisherService,
+    private readonly notificationService: CommonNotificationService,
   ) {
     const provider = this.commonEvmService.getProvider()
     const contentContractAddress = this.configService.get<string>('evm.contentNftContractAddress')
@@ -93,6 +118,162 @@ export class ContentService {
     } catch {
       return [false, 'Forbidden']
     }
+  }
+
+  private async resolveOwner(publisherId: string, ownerId?: string) {
+    const actor = await this.publisherService.findById(publisherId)
+    if (!actor) throw new UnauthorizedException('Publisher account no longer exists')
+    if (!ownerId || actor._id.equals(ownerId)) return actor
+
+    const owner = await this.publisherService.findById(ownerId)
+    if (!owner || !(await this.publisherService.isTrustedPerson(owner.sub, actor.sub))) {
+      throw new ForbiddenException('The content owner must trust this publisher')
+    }
+    return owner
+  }
+
+  public async createContentFileUploadUrl(input: TCreateContentFileUploadUrlInput): Promise<TPresignedPutOutput> {
+    const ext = input.extension ? input.extension.replaceAll('.', '') : extension(input.mimetype)
+    if (!ext) throw new BadRequestException('Invalid mimetype')
+    const key = `${await this.getContentNftContractAddress()}/${input.contentId}/${input.filename}.${ext}`
+    const url = await this.fileService.createUploadUrl({
+      Bucket: this.fileService.getBucketName(input.bucket),
+      Key: key,
+      ContentType: input.mimetype,
+    })
+    return { url, key }
+  }
+
+  public async saveContentFile(input: TRegisterContentFileInput): Promise<ContentFile> {
+    const expectedPrefix = `${await this.getContentNftContractAddress()}/${input.contentId}/`
+    if (!input.key.startsWith(expectedPrefix)) {
+      throw new BadRequestException(`Invalid key. Must be under the content folder "${expectedPrefix}"`)
+    }
+    const bucket = this.fileService.getBucketName(input.bucket)
+    const existsInStorage = await this.fileService.objectExists({ Bucket: bucket, Key: input.key })
+    if (!existsInStorage) throw new NotFoundException('Object is not found in storage')
+
+    const fileData = {
+      contentId: input.contentId,
+      label: input.label ?? '',
+      filename: input.filename,
+      mimetype: input.mimetype,
+      bucket,
+      key: input.key,
+    }
+    const existing = await this.fileService.findOne({ key: input.key, bucket })
+    if (existing) return (await this.fileService.updateById(existing.id, fileData))!
+    return await this.fileService.create(fileData)
+  }
+
+  async createPublisherContent(
+    publisherId: string,
+    input: TPublisherCreateContent,
+  ): Promise<Content & { files: Array<ContentFile & { uploadUrl: string }> }> {
+    const owner = await this.resolveOwner(publisherId, input.ownerId)
+    const { tokenId } = input
+    if (tokenId) {
+      const address = await this.commonEvmService.getUserEvmAddressBySub(owner.sub)
+      const [isOwner, message] = await this.verifyIsOwner(address, tokenId)
+      if (!isOwner) throw new ForbiddenException(message)
+    }
+    const contentId = new Types.ObjectId()
+    const contractAddress = await this.getContentNftContractAddress()
+    const uploads = await Promise.all(
+      input.files.map((file) => this.createContentFileUploadUrl({ ...file, contentId: contentId.toHexString() })),
+    )
+    const model = this.contentService.getModel()
+    try {
+      const content = await model.db.transaction(async (session) => {
+        const [created] = await model.create(
+          [
+            {
+              _id: contentId,
+              sub: owner.sub,
+              contractAddress,
+              ...(tokenId && { tokenId }),
+              status: tokenId ? (input.status ?? ContentStatus.ACTIVE) : ContentStatus.DRAFT,
+              metadata: input.metadata,
+              tags: input.tags,
+            },
+          ],
+          { session },
+        )
+        const savedFiles = await this.fileService.getModel().create(
+          input.files.map((file, index) => ({
+            contentId: contentId.toHexString(),
+            label: file.label ?? '',
+            filename: file.filename,
+            mimetype: file.mimetype,
+            bucket: this.fileService.getBucketName(file.bucket),
+            key: uploads[index].key,
+          })),
+          { session },
+        )
+        await this.notificationService.getModel().create(
+          [
+            {
+              sub: owner.sub,
+              type: NOTIFICATION_TYPE.CONTENT_CREATED,
+              payload: { content: { metadata: created.metadata, _id: created.id } },
+            },
+          ],
+          { session },
+        )
+        return { created, savedFiles }
+      })
+      return {
+        ...content.created.toJSON(),
+        files: content.savedFiles.map((file, index) => ({
+          ...file.toJSON(),
+          uploadUrl: uploads[index].url,
+        })),
+      }
+    } catch (error) {
+      if (isDuplicateKey(error)) throw new ConflictException('Content or file is already registered')
+      throw error
+    }
+  }
+
+  async updateContent(sub: string, input: TUpdateContentMetadataInput): Promise<Content> {
+    const [allowed, message] = await this.verifyIsOwnerById(sub, input.contentId)
+    if (!allowed) {
+      throw message === 'Content is not found' ? new NotFoundException(message) : new ForbiddenException(message)
+    }
+    const existing = await this.contentService.findById(input.contentId)
+    const tokenId = existing?.tokenId ?? input.tokenId
+    const updated = await this.contentService.updateById(input.contentId, {
+      ...(input.metadata !== undefined ? { metadata: input.metadata } : {}),
+      ...(input.tags !== undefined ? { tags: input.tags } : {}),
+      ...(tokenId ? { tokenId } : {}),
+      ...(input.status ? { status: input.status } : {}),
+    })
+    if (!updated) throw new NotFoundException('Content is not found')
+    return updated
+  }
+
+  async listPublisherContent(
+    publisherId: string,
+    input: TPublisherListContent,
+  ): Promise<{ items: Content[]; nextCursor: string | null }> {
+    const actor = await this.publisherService.findById(publisherId)
+    if (!actor) throw new UnauthorizedException('Publisher account no longer exists')
+    const owner =
+      !input.ownerId || actor._id.equals(input.ownerId) ? actor : await this.publisherService.findById(input.ownerId)
+    if (!owner) throw new NotFoundException('Publisher is not found')
+    const contents = await this.contentService
+      .getModel()
+      .find({ sub: owner.sub, ...(input.cursor && { _id: { $lt: input.cursor } }) })
+      .sort({ _id: -1 })
+      .limit(input.limit + 1)
+    const items = contents.slice(0, input.limit)
+    return { items, nextCursor: contents.length > input.limit ? items[items.length - 1].id : null }
+  }
+
+  async updatePublisherContent(publisherId: string, input: TUpdateContentMetadataInput) {
+    const actor = await this.publisherService.findById(publisherId)
+    if (!actor) throw new UnauthorizedException('Publisher account no longer exists')
+    return this.updateContent(actor.sub, input)
   }
 
   public async removeContent(contentId: string): Promise<{ ok: true }> {

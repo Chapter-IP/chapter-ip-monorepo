@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose'
 
 import { ContentModelService } from './content-model.service.js'
 import { ContentRouter } from './content.router.js'
+import { ContentController } from './content.controller.js'
 import { ContentModelName, ContentSchema } from './content.schema.js'
 import { ContentFileModelName, ContentFileSchema } from './file/file.schema.js'
 import { FileService } from './file/file.service.js'
@@ -25,7 +26,7 @@ import { PublisherModule } from '../publisher/publisher.module.js'
       { name: PurchaseHistoryItemModelName, schema: PurchaseHistoryItemSchema },
     ]),
   ],
-  controllers: [],
+  controllers: [ContentController],
   providers: [ContentModelService, ContentService, FileService, PurchaseHistoryService, ContentRouter],
   exports: [ContentModelService, ContentService, PurchaseHistoryService],
 })

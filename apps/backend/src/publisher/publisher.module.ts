@@ -7,6 +7,7 @@ import { PublisherModelName, PublisherSchema } from './publisher.schema.js'
 import { PublisherApiKeyMiddleware } from './api-key/publisher-api-key.decorator.js'
 import { PublisherApiKeyRouter } from './api-key/publisher-api-key.router.js'
 import { PublisherApiKeyModelName, PublisherApiKeySchema } from './api-key/publisher-api-key.schema.js'
+import { PublisherApiKeyGuard } from './api-key/publisher-api-key.guard.js'
 import { PublisherApiKeyService } from './api-key/publisher-api-key.service.js'
 
 @Module({
@@ -21,9 +22,10 @@ import { PublisherApiKeyService } from './api-key/publisher-api-key.service.js'
     PublisherService,
     PublisherRouter,
     PublisherApiKeyService,
+    PublisherApiKeyGuard,
     PublisherApiKeyMiddleware,
     PublisherApiKeyRouter,
   ],
-  exports: [PublisherService, PublisherApiKeyMiddleware],
+  exports: [PublisherService, PublisherApiKeyMiddleware, PublisherApiKeyService, PublisherApiKeyGuard],
 })
 export class PublisherModule {}
