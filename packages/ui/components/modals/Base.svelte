@@ -1,11 +1,11 @@
 <script lang="ts">
   import ArrowDown from '../../assets/arrow-down.svg'
-  let { onClose, children, isBack } = $props()
+  let { onClose, children, isBack, maxWidth = 'max-w-[900px]' } = $props()
 </script>
 
 <div role="dialog" class="z-20 flex justify-center items-center fixed top-5 bottom-5 left-0 right-0 mx-3">
   <div
-    class="flex flex-col max-w-[900px] relative bg-[#f5f1ec] rounded-[12px] w-full overflow-y-scroll h-[350px] max-h-screen px-5 py-4"
+    class="flex flex-col relative bg-[#f5f1ec] rounded-[12px] w-full h-auto max-h-full overflow-y-auto px-5 py-4 {maxWidth}"
   >
     {#if isBack}
       <button

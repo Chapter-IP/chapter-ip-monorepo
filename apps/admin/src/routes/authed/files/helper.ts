@@ -57,5 +57,5 @@ export function formatDate(date: string | Date): string {
   const day = d.getDate()
   const year = String(d.getFullYear()).slice(2)
 
-  return `${month} ${day} '${year}`
+  return `${month}-${day}-${year}`
 }
