@@ -93,7 +93,7 @@
           class="my-auto flex size-7 items-center justify-center overflow-hidden rounded-full bg-primary text-white font-semibold"
         >
           {#if avatarUrl}
-            <img src={avatarUrl} alt="Profile avatar" class="size-full object-cover" />
+            <img src={avatarUrl} alt="Profile avatar" referrerpolicy="no-referrer" class="size-full object-cover" />
           {:else}
             {publisherStore.title?.slice(0, 1)?.toUpperCase() || 'U'}
           {/if}
