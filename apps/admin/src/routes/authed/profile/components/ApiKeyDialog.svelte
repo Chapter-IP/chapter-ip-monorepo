@@ -110,7 +110,7 @@
         <h3 class="text-left text-[22px] font-semibold text-dark">{title}</h3>
         <p class="text-base leading-6 text-[#747474]">
           {#if mode === 'regenerate'}
-            The current key will stop working immediately. Any integration using it must be updated.
+            All active API keys will stop working immediately. Any integrations using them must be updated.
           {:else}
             Choose how long the key should stay valid. It will be shown only once after creation.
           {/if}

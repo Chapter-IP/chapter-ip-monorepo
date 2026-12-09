@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
   import { modals, type ModalProps } from 'svelte-modals'
   import { notify, ToastType } from '@repo/ui-components'
 
@@ -85,7 +84,7 @@
     void copyToClipboard(revealedKey, 'API key copied')
   }
 
-  onMount(() => {
+  $effect(() => {
     if (!publisherStore.id) {
       loading = false
       return

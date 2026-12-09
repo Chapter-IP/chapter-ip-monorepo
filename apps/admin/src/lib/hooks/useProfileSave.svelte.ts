@@ -71,7 +71,12 @@ export function useProfileSave(trpcClient: TRPCClient<AppRouter>) {
           }
           const result = await savePublisher(trpcClient, profileData.publisherName, avatarUrl)
           if (result.success) {
-            publisherStore.setData({ title: profileData.publisherName, avatarUrl })
+            publisherStore.setData({
+              title: profileData.publisherName,
+              avatarUrl,
+              id: result.publisher.id,
+              sub: result.publisher.sub,
+            })
             publisherStore.clearAvatarFile()
             originalData.publisherName = profileData.publisherName
             originalData.avatarUrl = avatarUrl
