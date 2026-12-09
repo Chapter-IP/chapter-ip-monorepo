@@ -2,6 +2,7 @@
   import { publisherStore } from '$lib/stores/publisher.svelte'
   import EditPublisher from './components/EditPublisher.svelte'
   import CashoutSection from './components/CashoutSection.svelte'
+  import ApiKeySection from './components/ApiKeySection.svelte'
   import SubscriptionPriceInput from '$lib/components/SubscriptionPriceInput.svelte'
   import { useProfileSave } from '$lib/hooks/useProfileSave.svelte'
   import { authStore } from '$lib'
@@ -125,6 +126,10 @@
   <div class="my-10 border-t border-dashed border-[#ddd4cc]"></div>
 
   <SubscriptionPriceInput />
+
+  <div class="my-10 border-t border-dashed border-[#ddd4cc]"></div>
+
+  <ApiKeySection />
 
   <div class="my-10 border-t border-dashed border-[#ddd4cc]"></div>
 

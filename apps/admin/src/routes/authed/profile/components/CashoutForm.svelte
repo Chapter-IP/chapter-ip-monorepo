@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ChevronDownIcon from '$lib/components/icons/ChevronDownIcon.svelte'
   import type { CreateCashoutInput } from '$lib/services/cashout'
 
   type CashoutPlatform = CreateCashoutInput['platform']
@@ -53,16 +54,19 @@
       <label for="cashout-method" class="mb-2.5 block text-sm font-medium text-[#69656d]">
         Cash out with: <span class="text-[#ef476f]">* required</span>
       </label>
-      <select
-        id="cashout-method"
-        bind:value={platform}
-        disabled={loading || submitting || available === 0}
-        class="h-[52px] w-full rounded-[4px] border border-[#ded9d5] bg-white px-4 text-[15px] text-dark outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-70"
-      >
-        <option value="">Select…</option>
-        <option value="venmo">Venmo</option>
-        <option value="cashapp">CashApp</option>
-      </select>
+      <div class="relative w-full">
+        <select
+          id="cashout-method"
+          bind:value={platform}
+          disabled={loading || submitting || available === 0}
+          class="h-13 w-full appearance-none rounded-sm border border-[#ded9d5] bg-white px-4 pr-10 text-[15px] text-dark outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-70"
+        >
+          <option value="">Select…</option>
+          <option value="venmo">Venmo</option>
+          <option value="cashapp">CashApp</option>
+        </select>
+        <ChevronDownIcon color="#71707a" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+      </div>
     </div>
 
     <div class="w-full">
