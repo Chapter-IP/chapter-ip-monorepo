@@ -80,12 +80,11 @@
   async function handleConfirm() {
     if (ttl === '' || !canSubmit) return
 
-    const seconds = resolveTtlSeconds(ttl, customDays)
-
     submitting = true
     error = null
 
     try {
+      const seconds = resolveTtlSeconds(ttl, customDays)
       await onConfirm(name.trim(), seconds)
       close()
     } catch (submitError) {

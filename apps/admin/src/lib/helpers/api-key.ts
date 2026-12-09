@@ -2,7 +2,12 @@ import { API_KEY_TTL_OPTIONS, DAY_SECONDS, MAX_API_KEY_DAYS, MAX_API_KEY_NAME_LE
 import type { ApiKeyLike, ApiKeyTtl, ApiKeyTtlPreset } from '$lib/types/api-key'
 
 export function ttlToSeconds(ttl: ApiKeyTtlPreset): number | null {
-  return API_KEY_TTL_OPTIONS.find((option) => option.value === ttl)?.seconds ?? null
+  const option = API_KEY_TTL_OPTIONS.find((option) => option.value === ttl)
+  if (!option) {
+    throw new Error(`Unknown API key TTL preset: ${ttl}`)
+  }
+
+  return option.seconds
 }
 
 export function daysToSeconds(days: number): number {
@@ -19,7 +24,13 @@ export function isValidApiKeyName(name: string): boolean {
 }
 
 export function resolveTtlSeconds(ttl: ApiKeyTtl, customDays: number): number | null {
-  return ttl === 'custom' ? daysToSeconds(customDays) : ttlToSeconds(ttl)
+  if (ttl === 'custom') {
+    if (!isValidApiKeyDays(customDays)) {
+      throw new Error(`Invalid API key duration: ${customDays} days`)
+    }
+    return daysToSeconds(customDays)
+  }
+  return ttlToSeconds(ttl)
 }
 
 export function isApiKeyActive(key: ApiKeyLike, now = Date.now()): boolean {

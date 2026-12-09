@@ -12,7 +12,7 @@ import {
   ttlToSeconds,
 } from './api-key'
 
-import type { ApiKeyLike } from '$lib/types/api-key'
+import type { ApiKeyLike, ApiKeyTtl, ApiKeyTtlPreset } from '$lib/types/api-key'
 
 const NOW = Date.parse('2026-01-01T00:00:00.000Z')
 
@@ -39,6 +39,10 @@ describe('ttlToSeconds', () => {
 
   it('exposes every preset as a select option', () => {
     expect(API_KEY_TTL_OPTIONS.map((option) => option.value)).toEqual(['30d', '60d', '90d', '1y', 'never'])
+  })
+
+  it('throws on an unknown preset instead of treating it as never-expiring', () => {
+    expect(() => ttlToSeconds('bogus' as ApiKeyTtlPreset)).toThrow('Unknown API key TTL preset: bogus')
   })
 })
 
@@ -93,6 +97,17 @@ describe('resolveTtlSeconds', () => {
 
   it('resolves a custom number of days', () => {
     expect(resolveTtlSeconds('custom', 45)).toBe(3_888_000)
+  })
+
+  it.each([0, -1, 1.5, Number.NaN, MAX_API_KEY_DAYS + 1] as const)(
+    'rejects an invalid custom duration of %s days',
+    (days) => {
+      expect(() => resolveTtlSeconds('custom', days)).toThrow('Invalid API key duration')
+    },
+  )
+
+  it('throws on an unknown preset instead of treating it as never-expiring', () => {
+    expect(() => resolveTtlSeconds('bogus' as ApiKeyTtl, 45)).toThrow('Unknown API key TTL preset: bogus')
   })
 })
 
