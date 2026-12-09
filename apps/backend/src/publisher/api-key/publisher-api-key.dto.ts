@@ -4,7 +4,7 @@ const idSchema = z.string().regex(/^[a-f\d]{24}$/i)
 
 export const issueApiKeyInputSchema = z.object({
   name: z.string().trim().min(1).max(128),
-  ttlSeconds: z.int().positive().nullable(),
+  ttlSeconds: z.int().positive().nullish(),
 })
 export type TIssueApiKeyInput = z.infer<typeof issueApiKeyInputSchema>
 

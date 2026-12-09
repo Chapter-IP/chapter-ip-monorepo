@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common'
@@ -17,6 +18,7 @@ import { CommonEvmService } from '../common/evm/evm.service.js'
 import { CommonLicenseService } from '../common/license/license.service.js'
 import { PublisherService } from '../publisher/publisher.service.js'
 import { ContentModelService } from './content-model.service.js'
+import { mintPublisherToken } from './content-mint.js'
 import { FileService } from './file/file.service.js'
 import { EvmEventService } from '../evm-listener/evm-event.service.js'
 import { CommonNotificationService } from '../common/notification/notification.service.js'
@@ -47,6 +49,7 @@ function isDuplicateKey(error: unknown) {
 
 @Injectable()
 export class ContentService {
+  private readonly logger = new Logger(ContentService.name)
   private contentNftContract!: Contract
   private membershipContract!: Contract
   private licenseContractAddress!: string
@@ -222,6 +225,9 @@ export class ContentService {
         )
         return { created, savedFiles }
       })
+      if (!tokenId) {
+        void this.mintRegisteredContent(content.created, input).catch((error: unknown) => this.logger.error(error))
+      }
       return {
         ...content.created.toJSON(),
         files: content.savedFiles.map((file, index) => ({
@@ -232,6 +238,21 @@ export class ContentService {
     } catch (error) {
       if (isDuplicateKey(error)) throw new ConflictException('Content or file is already registered')
       throw error
+    }
+  }
+
+  private async mintRegisteredContent(content: Content, input: TPublisherCreateContent) {
+    try {
+      const tokenId = await mintPublisherToken(
+        this.commonEvmService,
+        this.contentNftContract,
+        content.sub,
+        input.prices,
+      )
+      await this.contentService.updateById(content.id, { tokenId, status: input.status ?? ContentStatus.ACTIVE })
+    } catch (error) {
+      this.logger.error(`Could not complete mint for content ${content.id}`, error)
+      await this.contentService.updateById(content.id, { status: ContentStatus.DRAFT })
     }
   }
 

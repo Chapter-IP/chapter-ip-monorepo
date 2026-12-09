@@ -21,9 +21,16 @@ function distinctFilenames(files: z.infer<typeof uploadFileSchema>[]) {
 
 const duplicateMessage = 'Each filename must be unique within its bucket'
 const filesSchema = z.array(uploadFileSchema).min(1).max(100).refine(distinctFilenames, duplicateMessage)
+const licensePriceSchema = z.int().nonnegative()
 
 export const publisherCreateContentSchema = registerContentInputSchema.extend({
   files: filesSchema,
+  prices: z
+    .object({
+      oneTimePrice: licensePriceSchema.optional(),
+      lifetimePrice: licensePriceSchema.optional(),
+    })
+    .optional(),
 })
 export type TPublisherCreateContent = z.infer<typeof publisherCreateContentSchema>
 

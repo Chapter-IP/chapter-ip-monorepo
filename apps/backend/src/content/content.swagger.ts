@@ -19,9 +19,23 @@ export class PublisherContentFileBody {
   label?: string
 }
 
+export class PublisherMintPricesBody {
+  @ApiPropertyOptional({ type: 'integer', minimum: 0, default: 0, example: 499 })
+  oneTimePrice?: number
+
+  @ApiPropertyOptional({ type: 'integer', minimum: 0, default: 0, example: 1999 })
+  lifetimePrice?: number
+}
+
 export class PublisherCreateContentBody {
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ description: 'Omit to mint a new token to the content owner asynchronously.' })
   tokenId?: string
+
+  @ApiPropertyOptional({
+    type: PublisherMintPricesBody,
+    description: 'License prices in USD cents for the new token. Each omitted price defaults to zero.',
+  })
+  prices?: PublisherMintPricesBody
 
   @ApiPropertyOptional({ type: 'object', additionalProperties: true })
   metadata?: Record<string, unknown>
@@ -29,7 +43,10 @@ export class PublisherCreateContentBody {
   @ApiPropertyOptional({ type: [String] })
   tags?: string[]
 
-  @ApiPropertyOptional({ enum: ContentStatus })
+  @ApiPropertyOptional({
+    enum: ContentStatus,
+    description: 'Status after minting, default ACTIVE. Content is DRAFT while minting and on failure.',
+  })
   status?: ContentStatus
 
   @ApiPropertyOptional({ description: 'Publisher id to create the content for. That publisher must trust the caller.' })

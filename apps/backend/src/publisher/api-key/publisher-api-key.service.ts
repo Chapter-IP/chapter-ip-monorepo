@@ -41,7 +41,7 @@ export class PublisherApiKeyService {
     return publisher._id
   }
 
-  async issue(sub: string, { name, ttlSeconds }: TIssueApiKeyInput) {
+  async issue(sub: string, { name, ttlSeconds = null }: TIssueApiKeyInput) {
     const publisherId = await this.publisherId(sub)
     const expiresAt = ttlSeconds === null ? null : new Date(Date.now() + ttlSeconds * 1000)
     const purgeAt = expiresAt && purgeDate(expiresAt)
