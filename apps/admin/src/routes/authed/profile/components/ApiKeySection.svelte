@@ -55,13 +55,18 @@
 
   async function regenerate(name: string, ttlSeconds: number | null) {
     const previousIds = activeIds
-    const issued = await regenerateApiKey(name, previousIds, ttlSeconds)
-    const { apiKey, ...metadata } = issued
 
-    keys = [...keys.filter((key) => !previousIds.includes(key.id)), metadata]
-    revealedKey = apiKey
+    try {
+      const issued = await regenerateApiKey(name, previousIds, ttlSeconds)
+      const { apiKey, ...metadata } = issued
 
-    return issued
+      keys = [...keys.filter((key) => !previousIds.includes(key.id)), metadata]
+      revealedKey = apiKey
+      return issued
+    } catch (regenerateError) {
+      await loadKeys()
+      throw regenerateError
+    }
   }
 
   function openDialog(mode: 'create' | 'regenerate') {
