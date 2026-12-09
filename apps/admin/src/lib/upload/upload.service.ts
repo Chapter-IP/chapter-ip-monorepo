@@ -5,6 +5,7 @@ import BlockchainService from './blockchain.service'
 import uploadFileToBucket from './file-upload.service'
 import { createImagePreview, isPreviewImage } from './image-preview.service'
 import { STATUS, type StatusValue } from '../../routes/authed/likeness/constants/constants'
+import type { TContentOwner } from '$lib/services/publisher'
 
 import { r2BaseConfig } from '@repo/fe-services'
 
@@ -13,7 +14,13 @@ export type NamedUpload = {
   name: string
 }
 
-export type UploadPhase = 'uploading' | 'minting' | 'finalizing' | 'saving-metadata' | 'updating-prices'
+export type UploadPhase =
+  | 'uploading'
+  | 'minting'
+  | 'transferring'
+  | 'finalizing'
+  | 'saving-metadata'
+  | 'updating-prices'
 
 export type UploadProgressEvent = {
   fileIndex?: number
@@ -105,15 +112,18 @@ export default class UploadService {
   private async registerDraftContent({
     metadata,
     tags,
+    ownerId,
     trpcClient,
   }: {
     metadata: Record<string, unknown>
     tags?: string[]
+    ownerId?: string
     trpcClient: TRPCClient<AppRouter>
   }): Promise<{ contentId: string }> {
     const { id } = await trpcClient.contents.registerContent.mutate({
       metadata,
       ...(tags !== undefined ? { tags } : {}),
+      ...(ownerId ? { ownerId } : {}),
     } as Parameters<TRPCClient<AppRouter>['contents']['registerContent']['mutate']>[0])
 
     return { contentId: id }
@@ -284,6 +294,7 @@ export default class UploadService {
     withWatermark = true,
     publishOriginal = false,
     onUploadProgress,
+    ownerId,
   }: {
     uploads: NamedUpload[]
     metadata: Record<string, unknown>
@@ -293,8 +304,9 @@ export default class UploadService {
     withWatermark?: boolean
     publishOriginal?: boolean
     onUploadProgress?: OnUploadProgress
+    ownerId?: string
   }): Promise<{ contentId: string; keys: string[] }> {
-    const { contentId } = await this.registerDraftContent({ metadata, tags, trpcClient })
+    const { contentId } = await this.registerDraftContent({ metadata, tags, ownerId, trpcClient })
     const { keys } = await this.uploadContentFiles({
       contentId,
       uploads,
@@ -328,7 +340,7 @@ export default class UploadService {
   }: {
     contentId: string
     tokenId: string
-    metadata: Record<string, unknown>
+    metadata?: Record<string, unknown>
     tags?: string[]
     trpcClient: TRPCClient<AppRouter>
   }): Promise<void> {
@@ -340,6 +352,70 @@ export default class UploadService {
       status: STATUS.ACTIVE,
       trpcClient,
     })
+  }
+
+  async mintAndPublish({
+    prices,
+    contentId,
+    metadata,
+    tags,
+    owner,
+    trpcClient,
+    onPhase,
+  }: {
+    prices: ContentPrices
+    contentId: string
+    metadata: Record<string, unknown>
+    tags?: string[]
+    owner?: TContentOwner | null
+    trpcClient: TRPCClient<AppRouter>
+    onPhase?: (phase: UploadPhase) => void
+  }): Promise<string> {
+    onPhase?.('minting')
+    const tokenId = await this.mintContent(prices)
+
+    if (owner) {
+      await this.updateContentMetadata({ contentId, tokenId, trpcClient })
+    }
+
+    await this.publishMinted({ contentId, tokenId, metadata, tags, owner, trpcClient, onPhase })
+    return tokenId
+  }
+
+  async publishMinted({
+    contentId,
+    tokenId,
+    metadata,
+    tags,
+    owner,
+    trpcClient,
+    onPhase,
+  }: {
+    contentId: string
+    tokenId: string
+    metadata?: Record<string, unknown>
+    tags?: string[]
+    owner?: TContentOwner | null
+    trpcClient: TRPCClient<AppRouter>
+    onPhase?: (phase: UploadPhase) => void
+  }): Promise<void> {
+    if (owner) {
+      onPhase?.('transferring')
+      await this.transferToOwner({ tokenId, owner })
+    }
+
+    onPhase?.('finalizing')
+    await this.finalizeContent({ contentId, metadata, tokenId, tags, trpcClient })
+  }
+
+  async transferToOwner({ tokenId, owner }: { tokenId: string; owner: TContentOwner }): Promise<void> {
+    if (!owner.evmAddress) {
+      throw new Error(`${owner.title || 'The publisher'} has no wallet address yet`)
+    }
+    const tokenOwner = await this.blockchainService.getTokenOwner(tokenId)
+    if (tokenOwner.toLowerCase() === owner.evmAddress.toLowerCase()) return
+
+    await this.blockchainService.transferToken(tokenId, owner.evmAddress)
   }
 
   async updateContentMetadata({

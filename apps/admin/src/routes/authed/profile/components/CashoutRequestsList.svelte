@@ -48,12 +48,10 @@
   }
 </script>
 
-<h2 class="text-[22px] font-semibold text-dark">Cash out requests</h2>
-
 {#if !items.length && !loading}
-  <span class="mt-4 block text-sm font-medium text-[#1A1A2E]/60">No cash out requests yet.</span>
+  <span class="block text-sm font-medium text-[#1A1A2E]/60">No cash out requests yet.</span>
 {:else}
-  <div class="mt-4 border border-[#ddd] rounded-md overflow-visible">
+  <div class="border border-[#ddd] rounded-md overflow-visible">
     <div class="overflow-x-auto">
       <table class="min-w-190 w-full text-sm font-medium text-dark/60">
         <thead>

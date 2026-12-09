@@ -17,6 +17,8 @@
   import { openMarketplaceAndGoToDashboard } from '$lib/helpers/marketplace'
   import { appendOriginalExtension, uploadPreviewIfNeeded } from '$lib/helpers/work-upload'
   import { onDestroy } from 'svelte'
+  import PublishAsSelect from '$lib/components/PublishAsSelect.svelte'
+  import { publishAsStore } from '$lib/stores/publish-as.svelte'
 
   let currentStep = $state(1)
   const blockchainService = new BlockchainService(authStore.state.accessToken!)
@@ -29,6 +31,7 @@
   onDestroy(() => {
     uploadSessions.invalidate()
     locationStore.reset()
+    publishAsStore.reset()
   })
 
   const buildLocationPayload = () => {
@@ -69,6 +72,7 @@
 
       const { contentId } = await uploadService.saveDraftContent({
         trpcClient,
+        ownerId: publishAsStore.owner?.id,
         uploads,
         metadata,
         tags,
@@ -105,12 +109,14 @@
     try {
       locationStore.setLoading(true)
       const trpcClient = uploadService.createTrpcClient()
+      const owner = publishAsStore.owner
       const { uploads, metadata, tags } = buildLocationPayload()
 
       startUploadingPhase(uploadSession.setProgress, uploads, false)
 
       const { contentId, keys } = await uploadService.saveDraftContent({
         trpcClient,
+        ownerId: owner?.id,
         uploads,
         metadata,
         tags,
@@ -126,12 +132,17 @@
         trpcClient,
       })
 
-      uploadSession.setProgress({ phase: 'minting', overallProgress: 1 })
-      const tokenId = await uploadService.mintContent({
-        oneTimePrice: Number($locationStore.licensing.licensePrices['single-use']),
+      const tokenId = await uploadService.mintAndPublish({
+        prices: {
+          oneTimePrice: Number($locationStore.licensing.licensePrices['single-use']),
+        },
+        trpcClient,
+        contentId,
+        metadata,
+        tags,
+        owner,
+        onPhase: (phase) => uploadSession.setProgress({ phase, overallProgress: 1 }),
       })
-      uploadSession.setProgress({ phase: 'finalizing', overallProgress: 1 })
-      await uploadService.finalizeContent({ trpcClient, contentId, metadata, tokenId, tags })
 
       uploadSession.setProgress({ phase: 'saving-metadata', overallProgress: 1 })
       await uploadService.saveMetadata({
@@ -176,6 +187,10 @@
 
 <div class="min-h-xl rounded-3xl p-5 shadow-md md:p-10 bg-[#f8f5f1]">
   <UploadStepHeader {currentStep} />
+
+  {#if currentStep !== 2}
+    <PublishAsSelect />
+  {/if}
 
   {#if currentStep === 1}
     <UploadLocationStep bind:currentStep onSaveDraft={onSaveDraftClick} />

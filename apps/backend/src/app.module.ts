@@ -12,6 +12,7 @@ import { LicenseModule } from './license/license.module.js'
 import { EvmListenerModule } from './evm-listener/evm-listener.module.js'
 import { NotificationModule } from './notification/notification.module.js'
 import { CashoutModule } from './cashout/cashout.module.js'
+import { PublisherInviteModule } from './publisher-invite/publisher-invite.module.js'
 
 import { TrpcPanelController } from './trpc-ui.controller.js'
 import { AppRouter } from './app.router.js'
@@ -59,6 +60,7 @@ const environmentConfig = env === ENV.STAGING ? stagingConfig : env === ENV.PROD
     EvmListenerModule,
     NotificationModule,
     CashoutModule,
+    PublisherInviteModule,
   ],
   controllers: [TrpcPanelController],
   providers: [AppContext, AppRouter],

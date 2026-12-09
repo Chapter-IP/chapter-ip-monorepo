@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PrimaryButton from '$lib/components/PrimaryButton.svelte'
   import { ethers, getSigner, initProvider } from '@repo/fe-evm-provider'
   import { publisherStore } from '$lib/stores/publisher.svelte'
   import { authStore } from '$lib/auth'
@@ -74,13 +75,10 @@
 </script>
 
 <div class="flex w-full flex-col">
-  <h2 class="text-[22px] font-semibold text-dark">Subscription price</h2>
-  <p class="mt-1 text-sm text-[#69656d]">Set a subscription price for your membership.</p>
-
   {#if !publisherStore.evmAddress}
-    <p class="mt-6 text-sm text-[#9d99a0]">Publisher wallet address is not available.</p>
+    <p class="text-sm text-[#9d99a0]">Publisher wallet address is not available.</p>
   {:else}
-    <div class="mt-6 flex w-full max-w-md flex-col items-start">
+    <div class="flex w-full flex-col items-start">
       <label for="subscription-price" class="mb-2.5 block text-sm font-medium text-[#69656d]">
         Subscription Price ($)
       </label>
@@ -106,19 +104,10 @@
     </div>
 
     {#if !hideSaveButton}
-      <div class="mt-10 flex justify-center">
-        <button
-          type="button"
-          disabled={!hasChanges || value <= 0 || loading || saving}
-          onclick={handleSave}
-          class="inline-flex h-10 min-w-28 items-center justify-center rounded-sm bg-primary px-6 text-sm font-semibold text-white transition-colors hover:bg-[#5a28ef] disabled:cursor-not-allowed disabled:bg-[#dedad7] disabled:text-white/70"
+      <div class="mt-6 flex justify-end">
+        <PrimaryButton loading={saving} disabled={!hasChanges || value <= 0 || loading} onclick={handleSave}
+          >Set Subscription Price</PrimaryButton
         >
-          {#if saving}
-            <span class="loading loading-spinner loading-xs"></span>
-          {:else}
-            Set Subscription Price
-          {/if}
-        </button>
       </div>
     {/if}
   {/if}

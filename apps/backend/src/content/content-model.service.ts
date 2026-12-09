@@ -24,6 +24,7 @@ export class ContentModelService extends CommonModelService<Content> {
       ...result.query,
       ...(opts.tokenId && { tokenId: opts.tokenId }),
       ...(opts.sub && { sub: opts.sub }),
+      ...(opts.createdBySub && { createdBySub: opts.createdBySub }),
       ...(opts.contractAddress && { contractAddress: opts.contractAddress }),
       ...(opts.status && { status: opts.status }),
       ...filterQuery,

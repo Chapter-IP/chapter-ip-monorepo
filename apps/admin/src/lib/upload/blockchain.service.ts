@@ -43,15 +43,9 @@ export default class BlockchainService {
     }
 
     const populatedTxs = await this.createSetPricesTransactions(tokenId, changedTargets)
-    const provider = await this.getProvider()
 
     for (const tx of populatedTxs) {
-      const hash = await this.forwardWithTimeout(tx)
-      const receipt = await provider.waitForTransaction(hash, 1, TX_TIMEOUT)
-
-      if (!receipt || receipt.status === 0) {
-        throw new Error('Transaction failed')
-      }
+      await this.forwardAndConfirm(tx)
     }
   }
 
@@ -63,6 +57,28 @@ export default class BlockchainService {
     const tokenId = await this.extractTokenIdFromTransaction(txHash)
 
     return String(tokenId)
+  }
+
+  async transferToken(tokenId: string, to: string): Promise<void> {
+    const userAddress = await this.getUserAddress()
+    const contentContract = await this.getContentContract()
+    const transferTx = await contentContract.transferFrom.populateTransaction(
+      userAddress,
+      ethers.getAddress(to),
+      tokenId,
+    )
+
+    await this.forwardAndConfirm(transferTx)
+  }
+
+  async getTokenOwner(tokenId: string): Promise<string> {
+    const contentContract = await this.getContentContract()
+    return (await contentContract.ownerOf(tokenId)) as string
+  }
+
+  async getUserAddress(): Promise<string> {
+    const signer = await getSigner()
+    return await signer.getAddress()
   }
 
   private async getContentContract() {
@@ -166,9 +182,14 @@ export default class BlockchainService {
       .find((event: ethers.LogDescription | null) => event?.name === 'Transfer')
   }
 
-  private async getUserAddress() {
-    const signer = await getSigner()
-    return await signer.getAddress()
+  private async forwardAndConfirm(tx: ethers.ContractTransaction): Promise<void> {
+    const provider = await this.getProvider()
+    const hash = await this.forwardWithTimeout(tx)
+    const receipt = await provider.waitForTransaction(hash, 1, TX_TIMEOUT)
+
+    if (!receipt || receipt.status === 0) {
+      throw new Error('Transaction failed')
+    }
   }
 
   private async forwardWithTimeout(tx: ethers.ContractTransaction): Promise<string> {

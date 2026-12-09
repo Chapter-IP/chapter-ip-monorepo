@@ -20,7 +20,8 @@ import { createUserFileUploadUrlInputSchema, presignedPutOutputSchema, createCon
 import { findBlockedLicensesInputSchema, findBlockedLicensesOutputSchema } from "../../../../apps/backend/src/license/../common/license/blocked-license/blocked-license.dto.js";
 import { findNotificationsInputSchema, findNotificationsOutputSchema, markNotificationAsReadInputSchema, markNotificationAsReadOutputSchema, markAllMyNotificationsAsReadOutputSchema } from "../../../../apps/backend/src/notification/notification.dto.js";
 import { issueApiKeyInputSchema, issueApiKeyOutputSchema, listApiKeysInputSchema, listApiKeysOutputSchema, revokeApiKeyInputSchema, apiKeyMetadataSchema, apiKeyIdentitySchema } from "../../../../apps/backend/src/publisher/api-key/publisher-api-key.dto.js";
-import { setPublisherInputSchema, setPublisherOutputSchema, getPublisherDataInputSchema, getPublisherDataOutputSchema, findPublishersInputSchema, findPublishersOutputSchema, getMyBalanceOutputSchema, mintContentNftTokenInputSchema, mintContentNftTokenOutputSchema } from "../../../../apps/backend/src/publisher/publisher.dto.js";
+import { setPublisherInputSchema, setPublisherOutputSchema, getPublisherDataInputSchema, getPublisherDataOutputSchema, findPublishersInputSchema, findPublishersOutputSchema, getMyTrustedPersonsOutputSchema, getTrustingPublishersOutputSchema, getMyBalanceOutputSchema, mintContentNftTokenInputSchema, mintContentNftTokenOutputSchema } from "../../../../apps/backend/src/publisher/publisher.dto.js";
+import { sendPublisherInviteInputSchema, publisherInviteOkOutputSchema, publisherInviteTokenInputSchema, getPublisherInviteOutputSchema } from "../../../../apps/backend/src/publisher-invite/publisher-invite.dto.js";
 import type { NotificationRouter } from "../../../../apps/backend/src/notification/notification.router.js";
 
 const appRouter = t.router({
@@ -186,12 +187,36 @@ const appRouter = t.router({
       .input(findPublishersInputSchema)
       .output(findPublishersOutputSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getMyTrustedPersons: publicProcedure
+      .output(getMyTrustedPersonsOutputSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getTrustingPublishers: publicProcedure
+      .output(getTrustingPublishersOutputSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     getMyBalance: publicProcedure
       .output(getMyBalanceOutputSchema)
       .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     mintContentNftToken: publicProcedure
       .input(mintContentNftTokenInputSchema)
       .output(mintContentNftTokenOutputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  publisherInvites: t.router({
+    sendInvite: publicProcedure
+      .input(sendPublisherInviteInputSchema)
+      .output(publisherInviteOkOutputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getInvite: publicProcedure
+      .input(publisherInviteTokenInputSchema)
+      .output(getPublisherInviteOutputSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    acceptInvite: publicProcedure
+      .input(publisherInviteTokenInputSchema)
+      .output(publisherInviteOkOutputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    declineInvite: publicProcedure
+      .input(publisherInviteTokenInputSchema)
+      .output(publisherInviteOkOutputSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     })
 });

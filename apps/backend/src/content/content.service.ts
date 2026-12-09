@@ -101,6 +101,11 @@ export class ContentService {
     }
   }
 
+  public async verifySubIsTokenOwner(sub: string, contentTokenId: string): Promise<[false, string] | [true, null]> {
+    const subEvmAddress = await this.commonEvmService.getUserEvmAddressBySub(sub)
+    return this.verifyIsOwner(subEvmAddress, contentTokenId)
+  }
+
   public async verifyIsOwnerById(sub: string, contentId: string): Promise<[false, string] | [true, null]> {
     try {
       const content = await this.contentService.findById(contentId)
@@ -113,8 +118,7 @@ export class ContentService {
       }
 
       if (content.tokenId) {
-        const subEvmAddress = await this.commonEvmService.getUserEvmAddressBySub(sub)
-        return this.verifyIsOwner(subEvmAddress, content.tokenId)
+        return this.verifySubIsTokenOwner(sub, content.tokenId)
       }
 
       return [false, 'Forbidden']
@@ -263,6 +267,9 @@ export class ContentService {
     }
     const existing = await this.contentService.findById(input.contentId)
     const tokenId = existing?.tokenId ?? input.tokenId
+    if (existing && (input.status ?? existing.status) === ContentStatus.ACTIVE) {
+      await this.assertOnBehalfTokenTransferred(existing, sub, tokenId)
+    }
     const updated = await this.contentService.updateById(input.contentId, {
       ...(input.metadata !== undefined ? { metadata: input.metadata } : {}),
       ...(input.tags !== undefined ? { tags: input.tags } : {}),
@@ -271,6 +278,21 @@ export class ContentService {
     })
     if (!updated) throw new NotFoundException('Content is not found')
     return updated
+  }
+
+  private async assertOnBehalfTokenTransferred(
+    content: { sub: string; createdBySub?: string },
+    actorSub: string,
+    tokenId: string | undefined,
+  ): Promise<void> {
+    if (content.sub === actorSub) return
+    const actsOnBehalf =
+      content.createdBySub === actorSub || (await this.publisherService.isTrustedPerson(content.sub, actorSub))
+    if (!actsOnBehalf) return
+
+    if (!tokenId) throw new ForbiddenException('Content must be minted before it can be activated')
+    const [isTokenOwner] = await this.verifySubIsTokenOwner(content.sub, tokenId)
+    if (!isTokenOwner) throw new ForbiddenException('Token has not been transferred to the content owner yet')
   }
 
   async listPublisherContent(
@@ -362,7 +384,6 @@ export class ContentService {
       if (licenseTokenId) {
         return this.commonLicenseService.verify(sub, subEvmAddress, parent.tokenId, licenseTokenId)
       }
-      return this.verifyIsOwner(subEvmAddress, parent.tokenId)
     }
 
     return this.verifyIsOwnerById(sub, contentId)

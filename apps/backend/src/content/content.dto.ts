@@ -64,6 +64,7 @@ export const registerContentOutputSchema = z.object({
   metadata: contentMetadataRecordSchema,
   tags: z.array(z.string()).optional(),
   status: z.enum(ContentStatus),
+  createdBySub: z.string().optional(),
   createdAt: z.date(),
   updatedAt: z.date(),
 })
@@ -178,6 +179,7 @@ export const filterNodeSchema: z.ZodType<TFilterNode> = z.lazy(() =>
 
 export const findContentInputSchema = paginatedRequestWithCursorSchema.extend({
   sub: z.string().optional(),
+  createdBySub: z.string().optional(),
   tokenId: z.string().optional(),
   contractAddress: z.string().optional(),
   metadata: filterNodeSchema.optional(),

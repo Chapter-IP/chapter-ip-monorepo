@@ -5,13 +5,16 @@ import { goto } from '$app/navigation'
 import { configStore } from '$lib/stores/config.svelte'
 import { publisherStore } from '$lib/stores/publisher.svelte'
 import { adminStore } from '$lib/stores/admin.svelte'
+import { trustingPublishersStore } from '$lib/stores/trusting-publishers.svelte'
+import { rememberPostLoginPath } from '$lib/helpers/post-login-redirect'
+import type { LayoutLoadEvent } from './$types'
 
 export const prerender = false
 export const ssr = false
 
 let authInitialized = false
 
-async function loadFunction() {
+async function loadFunction({ url }: LayoutLoadEvent) {
   if (!browser) return {}
 
   if (!authInitialized) {
@@ -22,6 +25,8 @@ async function loadFunction() {
   const accessToken = await authStore.getAccessToken()
 
   if (!accessToken) {
+    rememberPostLoginPath(url.pathname)
+    if (url.pathname.startsWith('/authed/invites/')) return authStore.startLogin()
     return goto(`/`)
   }
 
@@ -34,6 +39,7 @@ async function loadFunction() {
   configStore.set(config)
 
   const sub = await authStore.getSubFromToken()
+  publisherStore.setData({ sub: sub ?? undefined })
   try {
     const publisher = await trpcClient.publishers.getPublisher.query({
       sub: sub!,
@@ -42,6 +48,8 @@ async function loadFunction() {
   } catch {
     console.log('no publisher data found')
   }
+
+  void trustingPublishersStore.load(trpcClient)
 
   try {
     const isClientAdmin = await trpcClient.app.checkSubIsClientAdmin.query()

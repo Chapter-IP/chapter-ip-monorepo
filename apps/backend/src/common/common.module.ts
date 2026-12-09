@@ -8,6 +8,7 @@ import { CommonAuthModule } from './auth/auth.module.js'
 import { CommonEvmModule } from './evm/evm.module.js'
 import { CommonLicenseModule } from './license/license.module.js'
 import { CommonNotificationModule } from './notification/notification.module.js'
+import { CommonMessagingModule } from './messaging/messaging.module.js'
 import { BaseErrorFilter } from './error/base-error.filter.js'
 
 @Global()
@@ -20,6 +21,7 @@ import { BaseErrorFilter } from './error/base-error.filter.js'
     CommonEvmModule,
     CommonLicenseModule,
     CommonNotificationModule,
+    CommonMessagingModule,
   ],
   controllers: [],
   providers: [
@@ -36,6 +38,7 @@ import { BaseErrorFilter } from './error/base-error.filter.js'
     CommonEvmModule,
     CommonLicenseModule,
     CommonNotificationModule,
+    CommonMessagingModule,
   ],
 })
 export class CommonModule {}

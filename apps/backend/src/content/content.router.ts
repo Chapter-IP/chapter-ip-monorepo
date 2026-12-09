@@ -174,8 +174,7 @@ export class ContentRouter {
     }
 
     if (input.tokenId) {
-      const subEvmAddress = await this.commonEvmService.getUserEvmAddressBySub(sub)
-      const [isOwner, message] = await this.commonContentService.verifyIsOwner(subEvmAddress, input.tokenId)
+      const [isOwner, message] = await this.commonContentService.verifySubIsTokenOwner(sub, input.tokenId)
       if (!isOwner) {
         throw new TRPCError({ message: message ?? 'Forbidden', code: 'FORBIDDEN' })
       }
@@ -190,6 +189,7 @@ export class ContentRouter {
       metadata: input.metadata,
       tags: input.tags,
       status: input.tokenId ? (input.status ?? ContentStatus.ACTIVE) : ContentStatus.DRAFT,
+      ...(sub !== ctx.authTokenPayload.sub && { createdBySub: ctx.authTokenPayload.sub }),
     })
 
     void this.commonNotificationService.getModel().create({

@@ -11,6 +11,7 @@
   import { TABLE_PAGE_SIZE } from '$lib/constants'
   import { STATUS, type StatusValue } from '../../authed/likeness/constants/constants'
   import { getTrpcClient } from '$lib/stores/trpc-client'
+  import { ACCESS_REVOKED_MESSAGE } from '$lib/helpers/content-access'
   import { ConfirmModal, notify, ToastType, type TConfirmModalProps } from '@repo/ui-components'
   import { modals, type ModalProps } from 'svelte-modals'
 
@@ -23,7 +24,8 @@
   let updatingId = $state<string | null>(null)
 
   const pageSize = TABLE_PAGE_SIZE
-  const filters = ['All', 'Creative works', 'Locations', 'Likeness'] as const
+  const PUBLISHED_FOR_OTHERS = 'Published for others'
+  const baseFilters = ['All', 'Creative works', 'Locations', 'Likeness'] as const
   const trpcClient = getTrpcClient()
   const DELETE_CONFIRM_PHRASE = 'I confirm to delete my content'
 
@@ -64,6 +66,9 @@
         fileType: normalizeFileType(item?.metadata?.type),
         licenseType: getLicenseTypes(item.metadata as TMetadata),
         status: statusById[item.id] ?? item.status,
+        publishedFor: item.publishedFor,
+        accessRevoked: item.accessRevoked,
+        publishedBy: item.publishedBy,
         sales: item.statistic?.boughtLicensesAmount ?? 0,
         revenue: item.statistic?.revenue ?? { fiat: '0', token: '0', eth: '0' },
       }))
@@ -74,7 +79,15 @@
       ),
   )
 
-  const filteredRows = $derived(activeFilter === 'All' ? rows : rows.filter((row) => row.fileType === activeFilter))
+  const publishedForOthersCount = $derived(rows.filter((row) => row.publishedFor).length)
+  const filters = $derived(publishedForOthersCount ? [...baseFilters, PUBLISHED_FOR_OTHERS] : [...baseFilters])
+  const filteredRows = $derived(
+    activeFilter === 'All'
+      ? rows
+      : activeFilter === PUBLISHED_FOR_OTHERS
+        ? rows.filter((row) => row.publishedFor)
+        : rows.filter((row) => row.fileType === activeFilter),
+  )
   const totalPages = $derived(Math.max(1, Math.ceil(filteredRows.length / pageSize)))
   const safeCurrentPage = $derived(Math.min(currentPage, totalPages))
   const paginatedRows = $derived(filteredRows.slice((safeCurrentPage - 1) * pageSize, safeCurrentPage * pageSize))
@@ -148,7 +161,9 @@
         <div class="flex flex-col md:flex-row md:items-center md:gap-2.5">
           <h2 class="md:text-base text-sm font-semibold">My Listings</h2>
           <span class="text-[13px] font-medium text-dark/60">
-            Creative works: {creativeWorksCount} | Locations: {locationsCount} | Likeness: {likenessCount}
+            Creative works: {creativeWorksCount} | Locations: {locationsCount} | Likeness: {likenessCount}{publishedForOthersCount
+              ? ` | For others: ${publishedForOthersCount}`
+              : ''}
           </span>
         </div>
         <div class="flex md:gap-1">
@@ -196,10 +211,33 @@
                       ? 'bg-[#ece7df]'
                       : i % 2 === 0
                         ? 'bg-[#f8f5f1]'
-                        : 'bg-cream'}"
+                        : 'bg-cream'} {row.accessRevoked ? 'opacity-60' : ''}"
+                    aria-disabled={row.accessRevoked}
                   >
                     <td class="px-4 py-1.5">{formatDate(row.item.createdAt)}</td>
-                    <td class="px-4 py-1.5">{row.listingName}</td>
+                    <td class="px-4 py-1.5">
+                      <div>{row.listingName}</div>
+                      {#if row.accessRevoked}
+                        <span
+                          class="mt-0.5 inline-block rounded-full bg-[#ece7df] px-2 py-0.5 text-[11px] font-medium text-dark/60"
+                          title={ACCESS_REVOKED_MESSAGE}
+                        >
+                          for {row.publishedFor} · access revoked
+                        </span>
+                      {:else if row.publishedFor}
+                        <span
+                          class="mt-0.5 inline-block rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary"
+                        >
+                          for {row.publishedFor}
+                        </span>
+                      {:else if row.publishedBy}
+                        <span
+                          class="mt-0.5 inline-block rounded-full bg-[#ece7df] px-2 py-0.5 text-[11px] font-medium text-dark/70"
+                        >
+                          by {row.publishedBy}
+                        </span>
+                      {/if}
+                    </td>
                     <td class="px-4 py-1.5">{row.fileType}</td>
                     <td class="px-4 py-1.5">
                       {#if row.licenseType.length}
@@ -221,12 +259,14 @@
                       ${formatKM(Number(row.revenue.fiat) / 1e2)}
                     </td>
                     <td class="px-4 py-1.5 text-right">
-                      <RowActionMenu
-                        items={getMenuItems(row.id, row.item.metadata?.type, row.status as StatusValue)}
-                        buttonLabel={`Open actions for ${row.listingName || 'listing'}`}
-                        onOpenChange={(open) => (activeMenuRow = open ? row.id : null)}
-                        onSelect={(item) => handleMenuSelect(item, row)}
-                      />
+                      {#if !row.accessRevoked}
+                        <RowActionMenu
+                          items={getMenuItems(row.id, row.item.metadata?.type, row.status as StatusValue)}
+                          buttonLabel={`Open actions for ${row.listingName || 'listing'}`}
+                          onOpenChange={(open) => (activeMenuRow = open ? row.id : null)}
+                          onSelect={(item) => handleMenuSelect(item, row)}
+                        />
+                      {/if}
                     </td>
                   </tr>
                 {/each}

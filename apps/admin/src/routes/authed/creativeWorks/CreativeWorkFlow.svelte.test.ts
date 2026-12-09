@@ -15,8 +15,7 @@ const mocks = vi.hoisted(() => ({
   uploadPreviewFiles: vi.fn(),
   end: vi.fn(),
   goToFiles: vi.fn(),
-  mintContent: vi.fn(),
-  finalizeContent: vi.fn(),
+  mintAndPublish: vi.fn(),
   saveMetadata: vi.fn(),
   removeContentFile: vi.fn(),
 }))
@@ -63,25 +62,52 @@ beforeEach(() => {
   mocks.saveDraftContent.mockResolvedValue({ contentId: 'work', keys: [] })
   mocks.updateContentFiles.mockResolvedValue({ keys: [] })
   mocks.updateContentMetadata.mockResolvedValue(undefined)
-  mocks.mintContent.mockResolvedValue('42')
-  mocks.finalizeContent.mockResolvedValue(undefined)
+  mocks.mintAndPublish.mockResolvedValue('42')
   mocks.saveMetadata.mockResolvedValue(undefined)
   mocks.uploadPreviewFiles.mockResolvedValue({ keys: ['preview-key'] })
   mocks.removeContentFile.mockResolvedValue({ ok: true })
 })
 
-test('create draft errors release loading so the user can retry', async () => {
+test('create draft errors release loading', async () => {
+  mocks.saveDraftContent.mockRejectedValueOnce(new Error('offline'))
+  const screen = await render(CreatePage)
+  const save = screen.getByRole('button', { name: 'Save as Draft' })
+
+  await save.click()
+
+  await expect.element(save).toBeEnabled()
+  expect(get(workStore).ui.loading).toBe(false)
+  expect(mocks.end).toHaveBeenCalledOnce()
+})
+
+test('create draft can be retried after an error', async () => {
   mocks.saveDraftContent.mockRejectedValueOnce(new Error('offline'))
   const screen = await render(CreatePage)
   const save = screen.getByRole('button', { name: 'Save as Draft' })
   await save.click()
   await expect.element(save).toBeEnabled()
-  expect(get(workStore).ui.loading).toBe(false)
-  expect(mocks.end).toHaveBeenCalledOnce()
+
   await save.click()
+
   expect(mocks.goToFiles).toHaveBeenCalledOnce()
   expect(mocks.end).toHaveBeenCalledTimes(2)
 })
+
+const lyricsEditData = () =>
+  ({
+    id: 'work',
+    metadata: {
+      type: 'works',
+      name: 'Lyrics',
+      contentType: 'Lyrics',
+      sample_file_name: 'sample.txt',
+      files_name: ['work_1.txt'],
+    },
+    existingFiles: {
+      works: [{ id: 'original', name: 'work_1.txt', url: 'https://private/work_1.txt', key: 'original-key' }],
+      'preview-files': [{ id: 'sample', name: 'sample.txt', url: 'https://preview/sample.txt', key: 'sample-key' }],
+    },
+  }) as unknown as ComponentProps<typeof EditPage>['data']
 
 test('edit errors release loading and retain the form', async () => {
   mocks.updateContentFiles.mockRejectedValueOnce(new Error('offline'))
@@ -92,7 +118,9 @@ test('edit errors release loading and retain the form', async () => {
   } as unknown as ComponentProps<typeof EditPage>['data']
   const screen = await render(EditPage, { data })
   const save = screen.getByRole('button', { name: 'Save as Draft' })
+
   await save.click()
+
   await expect.element(save).toBeEnabled()
   expect(get(workStore).ui.loading).toBe(false)
   expect(get(workStore).title).toBe('Test work')
@@ -101,33 +129,36 @@ test('edit errors release loading and retain the form', async () => {
 
 test('Lyrics has one text upload and no Script-only fields', async () => {
   const screen = await render(UploadWorkStep, { currentStep: 1 })
+
   await expect.element(screen.getByRole('heading', { name: 'Your Text File' })).toBeVisible()
   await expect.element(screen.getByPlaceholder('Description')).not.toBeInTheDocument()
   await expect.element(screen.getByText('Genre', { exact: true })).not.toBeInTheDocument()
   await expect.element(screen.getByRole('heading', { name: 'Your sample content' })).not.toBeInTheDocument()
 })
 
-test('Script has distinct sample and creative work uploads', async () => {
-  workStore.setContentType('Script')
+test.each(['Script', 'Books'])('%s has distinct sample and creative work uploads', async (contentType) => {
+  workStore.setContentType(contentType)
+
   const screen = await render(UploadWorkStep, { currentStep: 1 })
+
   await expect.element(screen.getByRole('heading', { name: 'Your sample content' })).toBeVisible()
   await expect.element(screen.getByRole('heading', { name: 'Your Creative Work' })).toBeVisible()
   await expect.element(screen.getByPlaceholder('Description')).toBeVisible()
 })
 
-test('Books has distinct sample and creative work uploads (like Script)', async () => {
-  workStore.setContentType('Books')
-  const screen = await render(UploadWorkStep, { currentStep: 1 })
-  await expect.element(screen.getByRole('heading', { name: 'Your sample content' })).toBeVisible()
-  await expect.element(screen.getByRole('heading', { name: 'Your Creative Work' })).toBeVisible()
-  await expect.element(screen.getByPlaceholder('Description')).toBeVisible()
-})
-
-test('confirmation places the author below the title and expands Lyrics', async () => {
+test('confirmation places the author below the title', async () => {
   workStore.addAuthor('Test Author')
+
   const screen = await render(ConfirmWorkStep, { currentStep: 3, onFormSubmit: vi.fn() })
+
   await expect.element(screen.getByText(/Lyrics by Test Author/)).toBeVisible()
+})
+
+test('confirmation expands the full Lyrics sample', async () => {
+  const screen = await render(ConfirmWorkStep, { currentStep: 3, onFormSubmit: vi.fn() })
+
   await screen.getByRole('button', { name: 'Read full sample' }).click()
+
   await expect.element(screen.getByRole('button', { name: 'Read less' })).toBeVisible()
 })
 
@@ -139,9 +170,14 @@ test('successful publishing ends the upload session exactly once', async () => {
   const screen = await render(CreatePage)
   await screen.getByRole('button', { name: 'Save and Continue' }).click()
   await screen.getByRole('button', { name: 'Save and Continue' }).click()
+
   await screen.getByRole('button', { name: 'Save and Publish' }).click()
+
   await expect.element(screen.getByRole('button', { name: 'Save and Publish' })).toBeEnabled()
-  expect(mocks.saveMetadata).toHaveBeenCalledOnce()
+  expect(mocks.mintAndPublish).toHaveBeenCalledWith(
+    expect.objectContaining({ contentId: 'work', prices: { oneTimePrice: 25, lifetimePrice: 0 }, owner: null }),
+  )
+  expect(mocks.saveMetadata).toHaveBeenCalledWith(expect.objectContaining({ tokenId: '42' }))
   expect(mocks.updateContentMetadata).toHaveBeenCalledWith(
     expect.objectContaining({
       metadata: expect.objectContaining({ sample_file_name: 'sample.txt', preview_files_name: ['sample.txt'] }),
@@ -153,8 +189,10 @@ test('successful publishing ends the upload session exactly once', async () => {
 
 test('typing an author and leaving the field preserves the author', async () => {
   const screen = await render(UploadWorkStep, { currentStep: 1 })
+
   await screen.getByRole('textbox', { name: 'Author', exact: true }).fill('New Author')
   await screen.getByRole('heading', { name: 'Creative Works', exact: true }).click()
+
   expect(get(workStore).authors).toEqual(['New Author'])
 })
 
@@ -162,7 +200,10 @@ test('legacy unsupported licenses do not prevent continuing with supported licen
   workStore.setLicenseTypeEnabled('ai-training', true)
   workStore.setLicenseTypePrice('single-use', '25')
   workStore.setAgreedToFee(true)
-  expect(get(isFormValid)).toBe(true)
+
+  const valid = get(isFormValid)
+
+  expect(valid).toBe(true)
 })
 
 test('a new Script publishes only its designated sample file to preview storage', async () => {
@@ -172,7 +213,9 @@ test('a new Script publishes only its designated sample file to preview storage'
   workStore.appendMediaFiles('works', [script])
   workStore.appendMediaFiles('preview-files', [sample])
   const screen = await render(CreatePage)
+
   await screen.getByRole('button', { name: 'Save as Draft' }).click()
+
   expect(mocks.uploadPreviewFiles).toHaveBeenCalledWith(
     expect.objectContaining({ uploads: [{ file: sample, name: 'sample' }] }),
   )
@@ -188,7 +231,9 @@ test('failed Lyrics preview upload does not leave a sample URL in metadata', asy
   workStore.appendMediaFiles('works', [new File(['lyrics'], 'lyrics.txt')])
   mocks.uploadPreviewFiles.mockRejectedValueOnce(new Error('preview offline'))
   const screen = await render(CreatePage)
+
   await screen.getByRole('button', { name: 'Save as Draft' }).click()
+
   expect(mocks.updateContentMetadata).toHaveBeenCalledWith(
     expect.objectContaining({ metadata: expect.objectContaining({ sample_file_name: '', preview_files_name: [] }) }),
   )
@@ -196,22 +241,10 @@ test('failed Lyrics preview upload does not leave a sample URL in metadata', asy
 })
 
 test('editing Lyrics preserves its existing public sample when the original is unchanged', async () => {
-  const data = {
-    id: 'work',
-    metadata: {
-      type: 'works',
-      name: 'Lyrics',
-      contentType: 'Lyrics',
-      sample_file_name: 'sample.txt',
-      files_name: ['work_1.txt'],
-    },
-    existingFiles: {
-      works: [{ id: 'original', name: 'work_1.txt', url: 'https://private/work_1.txt', key: 'original-key' }],
-      'preview-files': [{ id: 'sample', name: 'sample.txt', url: 'https://preview/sample.txt', key: 'sample-key' }],
-    },
-  } as unknown as ComponentProps<typeof EditPage>['data']
-  const screen = await render(EditPage, { data })
+  const screen = await render(EditPage, { data: lyricsEditData() })
+
   await screen.getByRole('button', { name: 'Save as Draft' }).click()
+
   expect(mocks.uploadPreviewFiles).not.toHaveBeenCalled()
   expect(mocks.removeContentFile).not.toHaveBeenCalled()
   expect(mocks.updateContentMetadata).toHaveBeenCalledWith(
@@ -220,25 +253,13 @@ test('editing Lyrics preserves its existing public sample when the original is u
 })
 
 test('replacing the Lyrics original replaces the public sample and its metadata', async () => {
-  const data = {
-    id: 'work',
-    metadata: {
-      type: 'works',
-      name: 'Lyrics',
-      contentType: 'Lyrics',
-      sample_file_name: 'sample.txt',
-      files_name: ['work_1.txt'],
-    },
-    existingFiles: {
-      works: [{ id: 'original', name: 'work_1.txt', url: 'https://private/work_1.txt', key: 'original-key' }],
-      'preview-files': [{ id: 'sample', name: 'sample.txt', url: 'https://preview/sample.txt', key: 'sample-key' }],
-    },
-  } as unknown as ComponentProps<typeof EditPage>['data']
-  const screen = await render(EditPage, { data })
+  const screen = await render(EditPage, { data: lyricsEditData() })
   const replacement = new File(['replacement lyrics'], 'new.pdf')
   workStore.removeExistingFile('works', 0)
   workStore.appendMediaFiles('works', [replacement])
+
   await screen.getByRole('button', { name: 'Save as Draft' }).click()
+
   expect(mocks.updateContentFiles).toHaveBeenCalledWith(
     expect.objectContaining({ uploads: [{ file: replacement, name: 'work_1' }] }),
   )
