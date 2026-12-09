@@ -24,10 +24,12 @@
   let selectInput: HTMLSelectElement | null = $state(null)
   let submitting = $state(false)
   let error = $state<string | null>(null)
+  let nameTouched = $state(false)
 
   const customDays = $derived(Number(customDaysInput.trim()))
   const customValid = $derived(/^\d+$/.test(customDaysInput.trim()) && isValidApiKeyDays(customDays))
   const nameValid = $derived(isValidApiKeyName(name))
+  const showNameError = $derived(nameTouched && !nameValid)
   const ttlReady = $derived(ttl !== '' && (ttl !== 'custom' || customValid))
   const canSubmit = $derived(nameValid && ttlReady && !submitting)
 
@@ -124,11 +126,15 @@
           maxlength={MAX_API_KEY_NAME_LENGTH}
           autocomplete="off"
           disabled={submitting}
-          aria-invalid={!nameValid}
+          onblur={() => (nameTouched = true)}
+          aria-invalid={showNameError}
+          aria-describedby={showNameError ? 'api-key-name-error' : undefined}
           class="h-11 w-full rounded border border-[#ddd] bg-white px-3 text-sm text-[#202025] outline-none transition-colors placeholder:text-[#c0bcc2] focus:border-primary disabled:cursor-not-allowed disabled:opacity-70"
         />
-        {#if !nameValid}
-          <p class="text-xs text-[#f80000]">Enter a key name (1–{MAX_API_KEY_NAME_LENGTH} characters).</p>
+        {#if showNameError}
+          <p id="api-key-name-error" class="text-xs text-[#f80000]">
+            Enter a key name (1–{MAX_API_KEY_NAME_LENGTH} characters).
+          </p>
         {/if}
       </div>
 

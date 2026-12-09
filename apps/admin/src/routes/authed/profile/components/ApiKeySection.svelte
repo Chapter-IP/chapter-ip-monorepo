@@ -161,6 +161,7 @@
           </code>
           <button
             type="button"
+            aria-label="Copy API key"
             class="inline-flex h-10 items-center gap-2 rounded-sm border border-[#ded9d5] bg-white px-3 transition-colors hover:border-primary"
             onclick={copyRevealedKey}
           >
