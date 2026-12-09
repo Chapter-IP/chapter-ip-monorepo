@@ -7,15 +7,15 @@ export type TContentOwner = Pick<TTrustingPublisher, 'id' | 'title' | 'evmAddres
 
 export async function savePublisher(trpcClient: TRPCClient<AppRouter>, publisherName: string, avatarUrl: string) {
   try {
-    await trpcClient.publishers.setPublisher.mutate({
+    const publisher = await trpcClient.publishers.setPublisher.mutate({
       title: publisherName,
       avatarUrl,
     })
-    return { success: true }
+    return { success: true as const, publisher }
   } catch (error) {
     console.error(error)
     notify('Failed to save publisher', ToastType.FAIL)
-    return { success: false, error }
+    return { success: false as const, error }
   }
 }
 

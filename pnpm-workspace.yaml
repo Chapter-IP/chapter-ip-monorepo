@@ -8,6 +8,9 @@ packages:
 # overrides:
 #   "zod": "^4.4.3"
 
+overrides:
+  '@scarf/scarf': '-'
+
 allowBuilds:
   '@credenza3/passport-evm': false
   '@nestjs/core': false

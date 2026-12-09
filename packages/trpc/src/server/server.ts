@@ -19,6 +19,7 @@ import { createCashoutInputSchema, createCashoutOutputSchema, getMyCashoutsInput
 import { createUserFileUploadUrlInputSchema, presignedPutOutputSchema, createContentFileUploadUrlInputSchema, registerContentInputSchema, registerContentOutputSchema, updateContentMetadataInputSchema, updateContentMetadataOutputSchema, registerContentFileInputSchema, registerContentFileOutputSchema, removeContentFileInputSchema, removeContentFileOutputSchema, removeContentInputSchema, removeContentOutputSchema, findContentInputSchema, findContentOutputSchema, getContentByIdInputSchema, getContentByIdOutputSchema, getContentStatisticInputSchema, getContentStatisticOutputSchema, getContentFileLinkInputSchema, getContentFileLinkOutputSchema, getContentAllFilesLinkInputSchema, getContentAllFilesLinkOutputSchema, uploadTokenMetadataInputSchema, uploadTokenMetadataOutputSchema, requestLazyMintContentTokenInputSchema, requestLazyMintContentTokenOutputSchema, findPurchaseHistoryInputSchema, findPurchaseHistoryOutputSchema, getContentConfigOutputSchema } from "../../../../apps/backend/src/content/content.dto.js";
 import { findBlockedLicensesInputSchema, findBlockedLicensesOutputSchema } from "../../../../apps/backend/src/license/../common/license/blocked-license/blocked-license.dto.js";
 import { findNotificationsInputSchema, findNotificationsOutputSchema, markNotificationAsReadInputSchema, markNotificationAsReadOutputSchema, markAllMyNotificationsAsReadOutputSchema } from "../../../../apps/backend/src/notification/notification.dto.js";
+import { issueApiKeyInputSchema, issueApiKeyOutputSchema, listApiKeysInputSchema, listApiKeysOutputSchema, revokeApiKeyInputSchema, apiKeyMetadataSchema, apiKeyIdentitySchema } from "../../../../apps/backend/src/publisher/api-key/publisher-api-key.dto.js";
 import { setPublisherInputSchema, setPublisherOutputSchema, getPublisherDataInputSchema, getPublisherDataOutputSchema, findPublishersInputSchema, findPublishersOutputSchema, getMyTrustedPersonsOutputSchema, getTrustingPublishersOutputSchema, getMyBalanceOutputSchema, mintContentNftTokenInputSchema, mintContentNftTokenOutputSchema } from "../../../../apps/backend/src/publisher/publisher.dto.js";
 import { sendPublisherInviteInputSchema, publisherInviteOkOutputSchema, publisherInviteTokenInputSchema, getPublisherInviteOutputSchema } from "../../../../apps/backend/src/publisher-invite/publisher-invite.dto.js";
 import type { NotificationRouter } from "../../../../apps/backend/src/notification/notification.router.js";
@@ -155,6 +156,23 @@ const appRouter = t.router({
     markAllMyNotificationsAsRead: publicProcedure
       .output(markAllMyNotificationsAsReadOutputSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
+    }),
+  publisherApiKeys: t.router({
+    issue: publicProcedure
+      .input(issueApiKeyInputSchema)
+      .output(issueApiKeyOutputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    list: publicProcedure
+      .input(listApiKeysInputSchema)
+      .output(listApiKeysOutputSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    revoke: publicProcedure
+      .input(revokeApiKeyInputSchema)
+      .output(apiKeyMetadataSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    verify: publicProcedure
+      .output(apiKeyIdentitySchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any)
     }),
   publishers: t.router({
     setPublisher: publicProcedure

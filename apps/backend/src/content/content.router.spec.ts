@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { ForbiddenException } from '@nestjs/common'
 import type { ConfigService } from '@nestjs/config'
 
 import type { TAppContextWithTokenPayload } from '../common/auth/auth.types.js'
@@ -16,13 +17,9 @@ const OWNER = 'owner-sub'
 const TRUSTED = 'trusted-sub'
 const STRANGER = 'stranger-sub'
 
-const contentModel = {
-  findById: vi.fn(),
-  updateById: vi.fn(),
-  create: vi.fn(),
-}
+const contentModel = { create: vi.fn() }
 const commonContent = {
-  verifyIsOwnerById: vi.fn(),
+  updateContent: vi.fn(),
   verifySubIsTokenOwner: vi.fn(),
   getContentNftContractAddress: vi.fn(),
 }
@@ -45,121 +42,31 @@ const router = new ContentRouter(
 
 const ctxFor = (sub: string) => ({ authTokenPayload: { sub } }) as TAppContextWithTokenPayload
 
-const givenContent = (content: { status: ContentStatus; tokenId?: string; createdBySub?: string }) => {
-  contentModel.findById.mockResolvedValue({ id: 'content-id', sub: OWNER, ...content })
-}
-
-const givenTokenHeldByOwner = (held: boolean) => {
-  commonContent.verifySubIsTokenOwner.mockResolvedValue(held ? [true, null] : [false, 'not owner'])
-}
-
 beforeEach(() => {
   vi.clearAllMocks()
-  commonContent.verifyIsOwnerById.mockResolvedValue([true, null])
   commonContent.getContentNftContractAddress.mockResolvedValue('0xcontract')
   publishers.isTrustedPerson.mockImplementation((owner: string, actor: string) =>
     Promise.resolve(owner === OWNER && actor === TRUSTED),
   )
-  contentModel.updateById.mockImplementation((_id: string, update: object) => Promise.resolve(update))
   contentModel.create.mockImplementation((doc: object) => Promise.resolve({ id: 'new-id', ...doc }))
 })
 
 describe('updateContentMetadata', () => {
-  it('rejects actors that cannot edit the content', async () => {
-    commonContent.verifyIsOwnerById.mockResolvedValue([false, 'Forbidden'])
+  it('delegates to the content service as the signed-in user', async () => {
+    commonContent.updateContent.mockResolvedValue({ id: 'content-id' })
 
-    const act = () => router.updateContentMetadata(ctxFor(STRANGER), { contentId: 'content-id' })
+    const result = await router.updateContentMetadata(ctxFor(TRUSTED), { contentId: 'content-id', tags: ['x'] })
 
-    await expect(act()).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    expect(contentModel.updateById).not.toHaveBeenCalled()
+    expect(result).toEqual({ id: 'content-id' })
+    expect(commonContent.updateContent).toHaveBeenCalledWith(TRUSTED, { contentId: 'content-id', tags: ['x'] })
   })
 
-  it('lets the owner activate without checking the token holder', async () => {
-    givenContent({ status: ContentStatus.DRAFT, tokenId: '1' })
+  it('maps a forbidden update to a tRPC FORBIDDEN error', async () => {
+    commonContent.updateContent.mockRejectedValue(new ForbiddenException('Token has not been transferred'))
 
-    await router.updateContentMetadata(ctxFor(OWNER), { contentId: 'content-id', status: ContentStatus.ACTIVE })
+    const act = () => router.updateContentMetadata(ctxFor(TRUSTED), { contentId: 'content-id' })
 
-    expect(commonContent.verifySubIsTokenOwner).not.toHaveBeenCalled()
-    expect(contentModel.updateById).toHaveBeenCalledWith('content-id', expect.objectContaining({ status: 'ACTIVE' }))
-  })
-
-  it('lets a trusted person activate once the owner holds the token', async () => {
-    givenContent({ status: ContentStatus.DRAFT, tokenId: '1', createdBySub: TRUSTED })
-    givenTokenHeldByOwner(true)
-
-    await router.updateContentMetadata(ctxFor(TRUSTED), { contentId: 'content-id', status: ContentStatus.ACTIVE })
-
-    expect(commonContent.verifySubIsTokenOwner).toHaveBeenCalledWith(OWNER, '1')
-    expect(contentModel.updateById).toHaveBeenCalledWith('content-id', expect.objectContaining({ status: 'ACTIVE' }))
-  })
-
-  it('lets a trusted person store the token id on a draft before the transfer', async () => {
-    givenContent({ status: ContentStatus.DRAFT, createdBySub: TRUSTED })
-
-    await router.updateContentMetadata(ctxFor(TRUSTED), { contentId: 'content-id', tokenId: '1' })
-
-    expect(commonContent.verifySubIsTokenOwner).not.toHaveBeenCalled()
-    expect(contentModel.updateById).toHaveBeenCalledWith('content-id', { tokenId: '1' })
-  })
-
-  it('blocks a trusted person from activating before the transfer', async () => {
-    givenContent({ status: ContentStatus.DRAFT, tokenId: '1', createdBySub: TRUSTED })
-    givenTokenHeldByOwner(false)
-
-    const act = () =>
-      router.updateContentMetadata(ctxFor(TRUSTED), { contentId: 'content-id', status: ContentStatus.ACTIVE })
-
-    await expect(act()).rejects.toThrow('Token has not been transferred to the content owner yet')
-    expect(contentModel.updateById).not.toHaveBeenCalled()
-  })
-
-  it('blocks a trusted person from activating content that has no token', async () => {
-    givenContent({ status: ContentStatus.DRAFT, createdBySub: TRUSTED })
-
-    const act = () =>
-      router.updateContentMetadata(ctxFor(TRUSTED), { contentId: 'content-id', status: ContentStatus.ACTIVE })
-
-    await expect(act()).rejects.toThrow('Content must be minted before it can be activated')
-    expect(contentModel.updateById).not.toHaveBeenCalled()
-  })
-
-  it('blocks a trusted person from attaching an untransferred token to active content', async () => {
-    givenContent({ status: ContentStatus.ACTIVE, createdBySub: TRUSTED })
-    givenTokenHeldByOwner(false)
-
-    const act = () => router.updateContentMetadata(ctxFor(TRUSTED), { contentId: 'content-id', tokenId: '1' })
-
-    await expect(act()).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    expect(contentModel.updateById).not.toHaveBeenCalled()
-  })
-
-  it("blocks a trusted person from activating the owner's own draft while holding the token", async () => {
-    givenContent({ status: ContentStatus.DRAFT, tokenId: '1' })
-    givenTokenHeldByOwner(false)
-
-    const act = () =>
-      router.updateContentMetadata(ctxFor(TRUSTED), { contentId: 'content-id', status: ContentStatus.ACTIVE })
-
-    await expect(act()).rejects.toMatchObject({ code: 'FORBIDDEN' })
-    expect(contentModel.updateById).not.toHaveBeenCalled()
-  })
-
-  it('blocks a former trusted person who created the content and still holds the token', async () => {
-    givenContent({ status: ContentStatus.ACTIVE, tokenId: '1', createdBySub: STRANGER })
-    givenTokenHeldByOwner(false)
-
-    const act = () => router.updateContentMetadata(ctxFor(STRANGER), { contentId: 'content-id', tags: ['x'] })
-
-    await expect(act()).rejects.toMatchObject({ code: 'FORBIDDEN' })
-  })
-
-  it('keeps letting an unrelated on-chain token holder edit active content', async () => {
-    givenContent({ status: ContentStatus.ACTIVE, tokenId: '1' })
-
-    await router.updateContentMetadata(ctxFor(STRANGER), { contentId: 'content-id', tags: ['x'] })
-
-    expect(commonContent.verifySubIsTokenOwner).not.toHaveBeenCalled()
-    expect(contentModel.updateById).toHaveBeenCalled()
+    await expect(act()).rejects.toMatchObject({ code: 'FORBIDDEN', message: 'Token has not been transferred' })
   })
 })
 

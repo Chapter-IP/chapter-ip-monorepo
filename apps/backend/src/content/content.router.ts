@@ -1,3 +1,4 @@
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { Ctx, Input, Mutation, Query, Router, UseMiddlewares } from 'nestjs-trpc'
 import { TRPCError } from '@trpc/server'
@@ -77,6 +78,13 @@ import {
   uploadTokenMetadataOutputSchema,
 } from './content.dto.js'
 
+function rethrowAsTrpc(err: unknown): never {
+  if (err instanceof BadRequestException) throw new TRPCError({ message: err.message, code: 'BAD_REQUEST' })
+  if (err instanceof NotFoundException) throw new TRPCError({ message: err.message, code: 'NOT_FOUND' })
+  if (err instanceof ForbiddenException) throw new TRPCError({ message: err.message, code: 'FORBIDDEN' })
+  throw err
+}
+
 @Router({ alias: 'contents' })
 export class ContentRouter {
   constructor(
@@ -122,10 +130,6 @@ export class ContentRouter {
     @Ctx() ctx: TAppContextWithTokenPayload,
     @Input() input: TCreateContentFileUploadUrlInput,
   ): Promise<TPresignedPutOutput> {
-    const ext = input.extension ? input.extension.replaceAll('.', '') : extension(input.mimetype)
-    if (!ext) {
-      throw new TRPCError({ message: 'Invalid mimetype', code: 'BAD_REQUEST' })
-    }
     const [isOwner, message] = await this.commonContentService.verifyIsOwnerById(
       ctx.authTokenPayload.sub,
       input.contentId,
@@ -134,13 +138,11 @@ export class ContentRouter {
       throw new TRPCError({ message, code: 'FORBIDDEN' })
     }
 
-    const key = `${await this.commonContentService.getContentNftContractAddress()}/${input.contentId}/${input.filename}.${ext}`
-    const url = await this.fileService.createUploadUrl({
-      Bucket: this.fileService.getBucketName(input.bucket),
-      Key: key,
-      ContentType: input.mimetype,
-    })
-    return { url, key }
+    try {
+      return await this.commonContentService.createContentFileUploadUrl(input)
+    } catch (err) {
+      rethrowAsTrpc(err)
+    }
   }
 
   @UseMiddlewares(AuthMiddleware)
@@ -208,29 +210,11 @@ export class ContentRouter {
     @Ctx() ctx: TAppContextWithTokenPayload,
     @Input() input: TUpdateContentMetadataInput,
   ): Promise<TRegisterContentOutput> {
-    const [isOwner, message] = await this.commonContentService.verifyIsOwnerById(
-      ctx.authTokenPayload.sub,
-      input.contentId,
-    )
-    if (!isOwner) {
-      throw new TRPCError({ message, code: 'FORBIDDEN' })
+    try {
+      return await this.commonContentService.updateContent(ctx.authTokenPayload.sub, input)
+    } catch (err) {
+      rethrowAsTrpc(err)
     }
-
-    const existing = await this.contentService.findById(input.contentId)
-    const tokenId = existing?.tokenId ?? input.tokenId
-
-    if (existing && (input.status ?? existing.status) === ContentStatus.ACTIVE) {
-      await this.assertOnBehalfTokenTransferred(existing, ctx.authTokenPayload.sub, tokenId)
-    }
-
-    const updated = await this.contentService.updateById(input.contentId, {
-      ...(input.metadata !== undefined ? { metadata: input.metadata } : {}),
-      ...(input.tags !== undefined ? { tags: input.tags } : {}),
-      ...(tokenId ? { tokenId } : {}),
-      ...(input.status ? { status: input.status } : {}),
-    })
-
-    return updated!
   }
 
   @UseMiddlewares(AuthMiddleware)
@@ -250,37 +234,10 @@ export class ContentRouter {
       throw new TRPCError({ message, code: 'FORBIDDEN' })
     }
 
-    const expectedPrefix = `${await this.commonContentService.getContentNftContractAddress()}/${input.contentId}/`
-    if (!input.key.startsWith(expectedPrefix)) {
-      throw new TRPCError({
-        message: `Invalid key. Must be under the content folder "${expectedPrefix}"`,
-        code: 'BAD_REQUEST',
-      })
-    }
-
-    const bucket = this.fileService.getBucketName(input.bucket)
-    const existsInStorage = await this.fileService.objectExists({
-      Bucket: bucket,
-      Key: input.key,
-    })
-    if (!existsInStorage) {
-      throw new TRPCError({ message: 'Object is not found in storage', code: 'NOT_FOUND' })
-    }
-
-    const fileData = {
-      contentId: input.contentId,
-      label: input.label ?? '',
-      filename: input.filename,
-      mimetype: input.mimetype,
-      bucket,
-      key: input.key,
-    }
-
-    const existingKey = await this.fileService.findOne({ key: input.key, bucket })
-    if (existingKey) {
-      return (await this.fileService.updateById(existingKey.id, fileData))!
-    } else {
-      return await this.fileService.create(fileData)
+    try {
+      return await this.commonContentService.saveContentFile(input)
+    } catch (err) {
+      rethrowAsTrpc(err)
     }
   }
 
@@ -539,25 +496,6 @@ export class ContentRouter {
       },
       chainId: Number(network.chainId),
       env: env!,
-    }
-  }
-
-  private async assertOnBehalfTokenTransferred(
-    content: { sub: string; createdBySub?: string },
-    actorSub: string,
-    tokenId: string | undefined,
-  ): Promise<void> {
-    if (content.sub === actorSub) return
-    const actsOnBehalf =
-      content.createdBySub === actorSub || (await this.publisherService.isTrustedPerson(content.sub, actorSub))
-    if (!actsOnBehalf) return
-
-    if (!tokenId) {
-      throw new TRPCError({ message: 'Content must be minted before it can be activated', code: 'FORBIDDEN' })
-    }
-    const [isTokenOwner] = await this.commonContentService.verifySubIsTokenOwner(content.sub, tokenId)
-    if (!isTokenOwner) {
-      throw new TRPCError({ message: 'Token has not been transferred to the content owner yet', code: 'FORBIDDEN' })
     }
   }
 }

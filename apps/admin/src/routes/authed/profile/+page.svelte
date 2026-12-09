@@ -7,6 +7,7 @@
   import CashoutRequestsList from './components/CashoutRequestsList.svelte'
   import TrustedPersonsSection from './components/TrustedPersonsSection.svelte'
   import TrustingPublishersList from './components/TrustingPublishersList.svelte'
+  import ApiKeySection from './components/ApiKeySection.svelte'
   import SubscriptionPriceInput from '$lib/components/SubscriptionPriceInput.svelte'
   import CopyIcon from '$lib/components/icons/CopyIcon.svelte'
   import { useProfileSave } from '$lib/hooks/useProfileSave.svelte'
@@ -25,6 +26,7 @@
   let email = $state('')
   let emailLoading = $state(true)
 
+  // svelte-ignore state_referenced_locally
   const profileSave = useProfileSave(data.trpcClient)
   const cashout = useCashout()
   const { copyToClipboard } = useClipboard()
@@ -92,7 +94,12 @@
               class="flex size-28 items-center justify-center overflow-hidden rounded-full border-2 border-[#d7d1cd] bg-primary text-white"
             >
               {#if !!avatarUrl}
-                <img src={avatarUrl} alt="Profile preview" class="size-full object-cover" />
+                <img
+                  src={avatarUrl}
+                  alt="Profile preview"
+                  referrerpolicy="no-referrer"
+                  class="size-full object-cover"
+                />
               {:else}
                 <span class="font-heading text-[54px] font-semibold leading-none">
                   {displayName?.[0]?.toUpperCase() || 'U'}
@@ -181,6 +188,10 @@
 
       <TrustedPersonsSection trpcClient={data.trpcClient} />
       <TrustingPublishersList />
+
+      <ProfileCard>
+        <ApiKeySection />
+      </ProfileCard>
 
       <ProfileCard title="Cash out requests">
         <CashoutRequestsList

@@ -7,10 +7,7 @@
   import { saveSubscriptionPrice } from '$lib/services/membership'
   import { notify, ToastType } from '@repo/ui-components'
 
-  let { onUpdate, hideSaveButton = false } = $props<{
-    onUpdate?: (price: number) => void
-    hideSaveButton?: boolean
-  }>()
+  let { hideSaveButton = false }: { hideSaveButton?: boolean } = $props()
 
   let value = $state(0)
   let savedValue = $state(0)
@@ -27,10 +24,6 @@
     const target = event.target as HTMLInputElement
     const numValue = parseFloat(target.value)
     value = isNaN(numValue) ? 0 : numValue
-
-    if (onUpdate) {
-      onUpdate(value)
-    }
   }
 
   async function getCurrentSubscriptionPrice() {
@@ -49,10 +42,6 @@
       const price: bigint = await membershipContract.getPriceFiat(BigInt(ethers.getAddress(publisherStore.evmAddress)))
       value = Number(price) / 100
       savedValue = value
-
-      if (onUpdate) {
-        onUpdate(value)
-      }
     } catch (error) {
       console.error('Error getting current subscription price:', error)
       value = 0
