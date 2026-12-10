@@ -7,6 +7,23 @@ export const sendPublisherInviteInputSchema = z.object({
 })
 export type TSendPublisherInviteInput = z.infer<typeof sendPublisherInviteInputSchema>
 
+export const publisherInviteIdInputSchema = z.object({
+  id: z.string().min(1),
+})
+export type TPublisherInviteIdInput = z.infer<typeof publisherInviteIdInputSchema>
+
+export const sentPublisherInviteSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  expired: z.boolean(),
+  /** Milliseconds until the invite can be resent; 0 when it can be resent now. */
+  resendInMs: z.number(),
+})
+export type TSentPublisherInvite = z.infer<typeof sentPublisherInviteSchema>
+
+export const getSentPublisherInvitesOutputSchema = z.array(sentPublisherInviteSchema)
+export type TGetSentPublisherInvitesOutput = z.infer<typeof getSentPublisherInvitesOutputSchema>
+
 export const publisherInviteTokenInputSchema = z.object({
   token: z.string().min(1),
 })

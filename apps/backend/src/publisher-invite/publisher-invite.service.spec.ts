@@ -16,11 +16,13 @@ const INVITEE = 'invitee-sub'
 const EMAIL = 'invitee@example.com'
 const TOKEN = 'invite-token'
 const ORIGIN = 'https://admin.test'
-const HOUR = 60 * 60 * 1000
+const MINUTE = 60 * 1000
+const HOUR = 60 * MINUTE
+const INVITE_ID = '665f1c2b9d3e4a0012345678'
 
 const hash = (token: string) => createHash('sha256').update(token).digest('hex')
 
-const inviteModel = { findOne: vi.fn(), create: vi.fn(), deleteMany: vi.fn() }
+const inviteModel = { findOne: vi.fn(), find: vi.fn(), create: vi.fn(), deleteMany: vi.fn() }
 const publisherModel = { findOne: vi.fn(), create: vi.fn() }
 const publishers = { getModel: () => publisherModel, isTrustedPerson: vi.fn() }
 const accounts = { findOrCreateAccountByEmail: vi.fn() }
@@ -44,6 +46,8 @@ const givenInvite = (overrides: Partial<PublisherInvite> = {}) => {
     email: EMAIL,
     status: PublisherInviteStatus.PENDING,
     expiresAt: new Date(Date.now() + HOUR),
+    createdAt: new Date(Date.now() - HOUR),
+    lastSentAt: new Date(Date.now() - HOUR),
     save: vi.fn(),
     ...overrides,
   }
@@ -55,6 +59,7 @@ const sentEmail = () => messaging.sendEmail.mock.calls[0]![0] as TEmail
 
 beforeEach(() => {
   vi.clearAllMocks()
+  inviteModel.findOne.mockResolvedValue(null)
   publisherModel.findOne.mockImplementation(({ sub }: { sub: string }) =>
     Promise.resolve(sub === INVITER ? { sub: INVITER, title: 'Inviter <Studio>' } : null),
   )
@@ -92,6 +97,25 @@ describe('send', () => {
       status: PublisherInviteStatus.PENDING,
     })
     expect(inviteModel.deleteMany).toHaveBeenCalledBefore(inviteModel.create)
+  })
+
+  it('rejects sending again to the same email within 15 minutes', async () => {
+    givenInvite({ lastSentAt: new Date(Date.now() - 5 * MINUTE) })
+
+    const act = () => service.send(INVITER, EMAIL, ORIGIN)
+
+    await expect(act()).rejects.toMatchObject({ code: 'TOO_MANY_REQUESTS' })
+    expect(inviteModel.create).not.toHaveBeenCalled()
+    expect(messaging.sendEmail).not.toHaveBeenCalled()
+  })
+
+  it('sends again once the earlier invite is 15 minutes old', async () => {
+    givenInvite({ lastSentAt: new Date(Date.now() - 16 * MINUTE) })
+
+    await service.send(INVITER, EMAIL, ORIGIN)
+
+    expect(inviteModel.create).toHaveBeenCalled()
+    expect(messaging.sendEmail).toHaveBeenCalled()
   })
 
   it('rejects a request without an origin', async () => {
@@ -227,5 +251,88 @@ describe('decline', () => {
     expect(invite.status).toBe(PublisherInviteStatus.DECLINED)
     expect(invite.save).toHaveBeenCalled()
     expect(publisherModel.create).not.toHaveBeenCalled()
+  })
+})
+
+describe('listSent', () => {
+  it('lists pending invites with expiry and resend cooldown', async () => {
+    const sort = vi.fn().mockResolvedValue([
+      {
+        id: 'a',
+        email: 'a@example.com',
+        expiresAt: new Date(Date.now() + HOUR),
+        lastSentAt: new Date(Date.now() - 5 * MINUTE),
+      },
+      {
+        id: 'b',
+        email: 'b@example.com',
+        expiresAt: new Date(Date.now() - HOUR),
+        createdAt: new Date(Date.now() - 2 * HOUR),
+      },
+    ])
+    inviteModel.find.mockReturnValue({ sort })
+
+    const result = await service.listSent(INVITER)
+
+    expect(inviteModel.find).toHaveBeenCalledWith({ inviterSub: INVITER, status: PublisherInviteStatus.PENDING })
+    expect(result).toEqual([
+      { id: 'a', email: 'a@example.com', expired: false, resendInMs: expect.any(Number) },
+      { id: 'b', email: 'b@example.com', expired: true, resendInMs: 0 },
+    ])
+    expect(result[0]!.resendInMs).toBeGreaterThan(9 * MINUTE)
+    expect(result[0]!.resendInMs).toBeLessThanOrEqual(10 * MINUTE)
+  })
+})
+
+describe('resend', () => {
+  it('issues a fresh token, extends the expiry and emails the new link', async () => {
+    const invite = givenInvite({ tokenHash: hash(TOKEN), expiresAt: new Date(Date.now() - HOUR) })
+
+    await service.resend(INVITER, INVITE_ID, ORIGIN)
+
+    const token = /\/authed\/invites\/([\w-]+)/.exec(sentEmail().text)![1]!
+    expect(inviteModel.findOne).toHaveBeenCalledWith({
+      _id: INVITE_ID,
+      inviterSub: INVITER,
+      status: PublisherInviteStatus.PENDING,
+    })
+    expect(token).not.toBe(TOKEN)
+    expect(invite).toMatchObject({ tokenHash: hash(token) })
+    expect(invite.expiresAt.getTime()).toBeGreaterThan(Date.now() + 23 * HOUR)
+    expect(invite.lastSentAt.getTime()).toBeGreaterThan(Date.now() - MINUTE)
+    expect(invite.save).toHaveBeenCalled()
+    expect(sentEmail()).toMatchObject({ to: EMAIL })
+  })
+
+  it('rejects a resend within 15 minutes of the last one', async () => {
+    const invite = givenInvite({ lastSentAt: new Date(Date.now() - 14 * MINUTE) })
+
+    const act = () => service.resend(INVITER, INVITE_ID, ORIGIN)
+
+    await expect(act()).rejects.toThrow('You can resend it in 1 min')
+    expect(invite.save).not.toHaveBeenCalled()
+    expect(messaging.sendEmail).not.toHaveBeenCalled()
+  })
+
+  it('falls back to the creation time for invites sent before resend existed', async () => {
+    givenInvite({ lastSentAt: undefined, createdAt: new Date(Date.now() - 5 * MINUTE) })
+
+    const act = () => service.resend(INVITER, INVITE_ID, ORIGIN)
+
+    await expect(act()).rejects.toMatchObject({ code: 'TOO_MANY_REQUESTS' })
+  })
+
+  it('rejects an invite that is not a pending invite of the caller', async () => {
+    const act = () => service.resend(INVITER, INVITE_ID, ORIGIN)
+
+    await expect(act()).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect(messaging.sendEmail).not.toHaveBeenCalled()
+  })
+
+  it('rejects a malformed invite id without querying', async () => {
+    const act = () => service.resend(INVITER, 'not-an-id', ORIGIN)
+
+    await expect(act()).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    expect(inviteModel.findOne).not.toHaveBeenCalled()
   })
 })

@@ -15,6 +15,7 @@ export const PublisherInviteSchemaDefinition = z.object({
   tokenHash: z.string(),
   status: z.enum(PublisherInviteStatus).default(PublisherInviteStatus.PENDING),
   expiresAt: z.date(),
+  lastSentAt: z.date().optional(),
 })
 export type PublisherInvite = z.infer<typeof PublisherInviteSchemaDefinition> & {
   id: string

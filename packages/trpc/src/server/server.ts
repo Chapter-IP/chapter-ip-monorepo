@@ -21,7 +21,7 @@ import { findBlockedLicensesInputSchema, findBlockedLicensesOutputSchema } from 
 import { findNotificationsInputSchema, findNotificationsOutputSchema, markNotificationAsReadInputSchema, markNotificationAsReadOutputSchema, markAllMyNotificationsAsReadOutputSchema } from "../../../../apps/backend/src/notification/notification.dto.js";
 import { issueApiKeyInputSchema, issueApiKeyOutputSchema, listApiKeysInputSchema, listApiKeysOutputSchema, revokeApiKeyInputSchema, apiKeyMetadataSchema, apiKeyIdentitySchema } from "../../../../apps/backend/src/publisher/api-key/publisher-api-key.dto.js";
 import { setPublisherInputSchema, setPublisherOutputSchema, getPublisherDataInputSchema, getPublisherDataOutputSchema, findPublishersInputSchema, findPublishersOutputSchema, getMyTrustedPersonsOutputSchema, getTrustingPublishersOutputSchema, getMyBalanceOutputSchema, mintContentNftTokenInputSchema, mintContentNftTokenOutputSchema } from "../../../../apps/backend/src/publisher/publisher.dto.js";
-import { sendPublisherInviteInputSchema, publisherInviteOkOutputSchema, publisherInviteTokenInputSchema, getPublisherInviteOutputSchema } from "../../../../apps/backend/src/publisher-invite/publisher-invite.dto.js";
+import { sendPublisherInviteInputSchema, publisherInviteOkOutputSchema, getSentPublisherInvitesOutputSchema, publisherInviteIdInputSchema, publisherInviteTokenInputSchema, getPublisherInviteOutputSchema } from "../../../../apps/backend/src/publisher-invite/publisher-invite.dto.js";
 import type { NotificationRouter } from "../../../../apps/backend/src/notification/notification.router.js";
 
 const appRouter = t.router({
@@ -204,6 +204,13 @@ const appRouter = t.router({
   publisherInvites: t.router({
     sendInvite: publicProcedure
       .input(sendPublisherInviteInputSchema)
+      .output(publisherInviteOkOutputSchema)
+      .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    getSentInvites: publicProcedure
+      .output(getSentPublisherInvitesOutputSchema)
+      .query(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
+    resendInvite: publicProcedure
+      .input(publisherInviteIdInputSchema)
       .output(publisherInviteOkOutputSchema)
       .mutation(async () => "PLACEHOLDER_DO_NOT_REMOVE" as any),
     getInvite: publicProcedure

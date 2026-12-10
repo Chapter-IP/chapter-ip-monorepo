@@ -6,10 +6,14 @@ import type { TAppContextWithTokenPayload } from '../common/auth/auth.types.js'
 import { PublisherInviteService } from './publisher-invite.service.js'
 import {
   getPublisherInviteOutputSchema,
+  getSentPublisherInvitesOutputSchema,
+  publisherInviteIdInputSchema,
   publisherInviteOkOutputSchema,
   publisherInviteTokenInputSchema,
   sendPublisherInviteInputSchema,
   type TGetPublisherInviteOutput,
+  type TGetSentPublisherInvitesOutput,
+  type TPublisherInviteIdInput,
   type TPublisherInviteOkOutput,
   type TPublisherInviteTokenInput,
   type TSendPublisherInviteInput,
@@ -26,6 +30,22 @@ export class PublisherInviteRouter {
     @Input() input: TSendPublisherInviteInput,
   ): Promise<TPublisherInviteOkOutput> {
     await this.inviteService.send(ctx.authTokenPayload.sub, input.email, ctx.req.headers.origin)
+    return { ok: true }
+  }
+
+  @UseMiddlewares(AuthMiddleware)
+  @Query({ output: getSentPublisherInvitesOutputSchema })
+  async getSentInvites(@Ctx() ctx: TAppContextWithTokenPayload): Promise<TGetSentPublisherInvitesOutput> {
+    return await this.inviteService.listSent(ctx.authTokenPayload.sub)
+  }
+
+  @UseMiddlewares(AuthMiddleware)
+  @Mutation({ input: publisherInviteIdInputSchema, output: publisherInviteOkOutputSchema })
+  async resendInvite(
+    @Ctx() ctx: TAppContextWithTokenPayload,
+    @Input() input: TPublisherInviteIdInput,
+  ): Promise<TPublisherInviteOkOutput> {
+    await this.inviteService.resend(ctx.authTokenPayload.sub, input.id, ctx.req.headers.origin)
     return { ok: true }
   }
 
