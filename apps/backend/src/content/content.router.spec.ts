@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ForbiddenException } from '@nestjs/common'
 import type { ConfigService } from '@nestjs/config'
 
+import { NOTIFICATION_TYPE } from '@repo/notifications'
+
 import type { TAppContextWithTokenPayload } from '../common/auth/auth.types.js'
 import type { CommonEvmService } from '../common/evm/evm.service.js'
 import type { CommonNotificationService } from '../common/notification/notification.service.js'
@@ -27,7 +29,8 @@ const publishers = {
   findById: vi.fn(),
   isTrustedPerson: vi.fn(),
 }
-const notifications = { getModel: () => ({ create: vi.fn() }) }
+const notificationCreate = vi.fn()
+const notifications = { getModel: () => ({ create: notificationCreate }) }
 
 const router = new ContentRouter(
   {} as ConfigService,
@@ -80,12 +83,37 @@ describe('registerContent', () => {
     expect(result).not.toHaveProperty('createdBySub')
   })
 
+  it('notifies only the current user once when they upload for themselves', async () => {
+    await router.registerContent(ctxFor(OWNER), { metadata })
+
+    expect(notificationCreate).toHaveBeenCalledTimes(1)
+    expect(notificationCreate).toHaveBeenCalledWith([
+      expect.objectContaining({ sub: OWNER, type: NOTIFICATION_TYPE.CONTENT_CREATED }),
+    ])
+  })
+
   it('registers a draft for an owner who trusts the current user', async () => {
     publishers.findById.mockResolvedValue({ sub: OWNER })
 
     const result = await router.registerContent(ctxFor(TRUSTED), { metadata, ownerId: 'owner-id' })
 
     expect(result).toMatchObject({ sub: OWNER, createdBySub: TRUSTED, status: ContentStatus.DRAFT })
+  })
+
+  it('notifies both the owner and the acting publisher on a delegated upload', async () => {
+    publishers.findById.mockResolvedValue({ sub: OWNER })
+
+    await router.registerContent(ctxFor(TRUSTED), { metadata, ownerId: 'owner-id' })
+
+    expect(notificationCreate).toHaveBeenCalledTimes(1)
+    const [recipients] = notificationCreate.mock.calls[0]
+    expect(recipients).toHaveLength(2)
+    expect(recipients).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ sub: OWNER, type: NOTIFICATION_TYPE.CONTENT_CREATED }),
+        expect.objectContaining({ sub: TRUSTED, type: NOTIFICATION_TYPE.CONTENT_CREATED }),
+      ]),
+    )
   })
 
   it('rejects an owner who does not trust the current user', async () => {

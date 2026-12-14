@@ -130,13 +130,13 @@ export class ContentService {
   private async resolveOwner(publisherId: string, ownerId?: string) {
     const actor = await this.publisherService.findById(publisherId)
     if (!actor) throw new UnauthorizedException('Publisher account no longer exists')
-    if (!ownerId || actor._id.equals(ownerId)) return actor
+    if (!ownerId || actor._id.equals(ownerId)) return { owner: actor, actor }
 
     const owner = await this.publisherService.findById(ownerId)
     if (!owner || !(await this.publisherService.isTrustedPerson(owner.sub, actor.sub))) {
       throw new ForbiddenException('The content owner must trust this publisher')
     }
-    return owner
+    return { owner, actor }
   }
 
   public async createContentFileUploadUrl(input: TCreateContentFileUploadUrlInput): Promise<TPresignedPutOutput> {
@@ -177,7 +177,7 @@ export class ContentService {
     publisherId: string,
     input: TPublisherCreateContent,
   ): Promise<Content & { files: Array<ContentFile & { uploadUrl: string }> }> {
-    const owner = await this.resolveOwner(publisherId, input.ownerId)
+    const { owner, actor } = await this.resolveOwner(publisherId, input.ownerId)
     const { tokenId } = input
     if (tokenId) {
       const address = await this.commonEvmService.getUserEvmAddressBySub(owner.sub)
@@ -202,6 +202,7 @@ export class ContentService {
               status: tokenId ? (input.status ?? ContentStatus.ACTIVE) : ContentStatus.DRAFT,
               metadata: input.metadata,
               tags: input.tags,
+              ...(owner.sub !== actor.sub && { createdBySub: actor.sub }),
             },
           ],
           { session },
@@ -217,14 +218,13 @@ export class ContentService {
           })),
           { session },
         )
+        const recipients = [...new Set([owner.sub, actor.sub])]
         await this.notificationService.getModel().create(
-          [
-            {
-              sub: owner.sub,
-              type: NOTIFICATION_TYPE.CONTENT_CREATED,
-              payload: { content: { metadata: created.metadata, _id: created.id } },
-            },
-          ],
+          recipients.map((recipientSub) => ({
+            sub: recipientSub,
+            type: NOTIFICATION_TYPE.CONTENT_CREATED,
+            payload: { content: { metadata: created.metadata, _id: created.id } },
+          })),
           { session },
         )
         return { created, savedFiles }
