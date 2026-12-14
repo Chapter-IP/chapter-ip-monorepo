@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common'
+import { BadRequestException, ForbiddenException, Logger, NotFoundException } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { Ctx, Input, Mutation, Query, Router, UseMiddlewares } from 'nestjs-trpc'
 import { TRPCError } from '@trpc/server'
@@ -87,6 +87,8 @@ function rethrowAsTrpc(err: unknown): never {
 
 @Router({ alias: 'contents' })
 export class ContentRouter {
+  private readonly logger = new Logger(this.constructor.name)
+
   constructor(
     private readonly configService: ConfigService,
     private readonly contentService: ContentModelService,
@@ -194,13 +196,18 @@ export class ContentRouter {
     })
 
     const recipients = [...new Set([sub, actorSub])]
-    void this.commonNotificationService.getModel().create(
-      recipients.map((recipientSub) => ({
-        sub: recipientSub,
-        type: NOTIFICATION_TYPE.CONTENT_CREATED,
-        payload: { content: { metadata: contentDoc.metadata, _id: contentDoc.id } },
-      })),
-    )
+    void this.commonNotificationService
+      .getModel()
+      .create(
+        recipients.map((recipientSub) => ({
+          sub: recipientSub,
+          type: NOTIFICATION_TYPE.CONTENT_CREATED,
+          payload: { content: { metadata: contentDoc.metadata, _id: contentDoc.id } },
+        })),
+      )
+      .catch((error: unknown) => {
+        this.logger.error('Failed to create content notifications', error)
+      })
 
     return contentDoc
   }

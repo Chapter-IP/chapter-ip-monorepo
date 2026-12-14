@@ -202,6 +202,7 @@ export class ContentService {
               status: tokenId ? (input.status ?? ContentStatus.ACTIVE) : ContentStatus.DRAFT,
               metadata: input.metadata,
               tags: input.tags,
+              ...(owner.sub !== actor.sub && { createdBySub: actor.sub }),
             },
           ],
           { session },

@@ -209,6 +209,10 @@ describe('createPublisherContent', () => {
 
     await service.createPublisherContent('actor-id', { metadata, files, ownerId: 'owner-id' })
 
+    expect(contentCreate).toHaveBeenCalledWith(
+      [expect.objectContaining({ sub: OWNER, createdBySub: TRUSTED })],
+      expect.anything(),
+    )
     const recipients = givenRecipients()
     expect(recipients).toHaveLength(2)
     expect(recipients).toEqual(
@@ -224,6 +228,9 @@ describe('createPublisherContent', () => {
 
     await service.createPublisherContent('actor-id', { metadata, files })
 
+    const created = contentCreate.mock.calls[0]?.[0]?.[0] as Record<string, unknown>
+    expect(created).toMatchObject({ sub: OWNER })
+    expect(created.createdBySub).toBeUndefined()
     const recipients = givenRecipients()
     expect(recipients).toHaveLength(1)
     expect(recipients[0]).toMatchObject({ sub: OWNER, type: NOTIFICATION_TYPE.CONTENT_CREATED })

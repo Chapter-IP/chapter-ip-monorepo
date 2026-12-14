@@ -219,7 +219,7 @@
                       <div>{row.listingName}</div>
                       {#if row.accessRevoked}
                         <span
-                          class="mt-0.5 inline-block rounded-full bg-[#ece7df] px-2 py-0.5 text-[11px] font-medium text-dark/60"
+                          class="mt-0.5 inline-block rounded bg-[#ece7df] px-2 py-0.5 text-[11px] font-medium text-dark/60"
                           title={ACCESS_REVOKED_MESSAGE}
                         >
                           for {row.publishedFor} · access revoked
