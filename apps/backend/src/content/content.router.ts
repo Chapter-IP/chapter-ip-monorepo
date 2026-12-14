@@ -154,7 +154,8 @@ export class ContentRouter {
     @Ctx() ctx: TAppContextWithTokenPayload,
     @Input() input: TRegisterContentInput,
   ): Promise<TRegisterContentOutput> {
-    let sub = ctx.authTokenPayload.sub
+    const actorSub = ctx.authTokenPayload.sub
+    let sub = actorSub
     if (input.ownerId) {
       const owner = await this.publisherService.findById(input.ownerId)
       if (!owner) {
@@ -189,14 +190,17 @@ export class ContentRouter {
       metadata: input.metadata,
       tags: input.tags,
       status: input.tokenId ? (input.status ?? ContentStatus.ACTIVE) : ContentStatus.DRAFT,
-      ...(sub !== ctx.authTokenPayload.sub && { createdBySub: ctx.authTokenPayload.sub }),
+      ...(sub !== actorSub && { createdBySub: actorSub }),
     })
 
-    void this.commonNotificationService.getModel().create({
-      sub,
-      type: NOTIFICATION_TYPE.CONTENT_CREATED,
-      payload: { content: { metadata: contentDoc.metadata, _id: contentDoc.id } },
-    })
+    const recipients = [...new Set([sub, actorSub])]
+    void this.commonNotificationService.getModel().create(
+      recipients.map((recipientSub) => ({
+        sub: recipientSub,
+        type: NOTIFICATION_TYPE.CONTENT_CREATED,
+        payload: { content: { metadata: contentDoc.metadata, _id: contentDoc.id } },
+      })),
+    )
 
     return contentDoc
   }

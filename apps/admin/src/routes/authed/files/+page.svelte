@@ -226,13 +226,13 @@
                         </span>
                       {:else if row.publishedFor}
                         <span
-                          class="mt-0.5 inline-block rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary"
+                          class="mt-0.5 inline-block rounded bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary"
                         >
                           for {row.publishedFor}
                         </span>
                       {:else if row.publishedBy}
                         <span
-                          class="mt-0.5 inline-block rounded-full bg-[#ece7df] px-2 py-0.5 text-[11px] font-medium text-dark/70"
+                          class="mt-0.5 inline-block rounded bg-[#ece7df] px-2 py-0.5 text-[11px] font-medium text-dark/70"
                         >
                           by {row.publishedBy}
                         </span>
